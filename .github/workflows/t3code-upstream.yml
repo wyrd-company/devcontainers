@@ -1,0 +1,38 @@
+name: T3 Code upstream
+
+# Does a T3 Code release start under the t3code-server Feature? Dispatched with a
+# version when upstream publishes a stable release (the Kaizen workspace's
+# release-watch handler, t3code-release, does this), and run on pull requests that
+# change the test itself, against latest.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: T3 Code version to test, exact (0.1.14 or v0.1.14) or latest
+        required: true
+        default: latest
+  pull_request:
+    paths:
+      - .github/workflows/t3code-upstream.yml
+      - scripts/test-t3code-upstream.sh
+
+run-name: T3 Code upstream ${{ inputs.version || 'latest' }}
+
+permissions:
+  contents: read
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install latest devcontainer CLI
+        run: npm install -g @devcontainers/cli
+
+      - name: Test that T3 Code starts under the Feature
+        env:
+          VERSION: ${{ inputs.version || 'latest' }}
+        run: ./scripts/test-t3code-upstream.sh "${VERSION}"

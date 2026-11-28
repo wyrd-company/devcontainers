@@ -88,6 +88,7 @@ RUNTIME_SCRIPTS = {
 # Test entry points that do not follow the test-<feature>-runtime.sh convention.
 SCRIPT_TARGETS = {
     "scripts/test-sdk-features.sh": ["dart", "flutter"],
+    "scripts/test-t3code-upstream.sh": ["t3code-server"],
 }
 
 # Ownership of workflow jobs whose edits can be isolated from the full suite.

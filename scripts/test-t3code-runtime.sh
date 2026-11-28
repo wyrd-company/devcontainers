@@ -273,9 +273,19 @@ printf 'Console served by %s after the in-container update.\n' "${installed_vers
 stop_container
 
 # --- Scenario 3: authenticated native update, rollback and local maintenance ---
-start_container native '{"version":"0.1.1","serveMode":"web","host":"127.0.0.1","port":"3773"}'
+native_start_version=0.1.12
+native_target_version=0.1.13
+start_container native "$(cat <<EOF
+{
+    "version": "${native_start_version}",
+    "serveMode": "web",
+    "host": "127.0.0.1",
+    "port": "${port}"
+}
+EOF
+)"
 wait_for_console "native launcher"
-assert_serve 0.1.1 web
+assert_serve "${native_start_version}" web
 for file in native-update.cjs failed-runtime.cjs; do
     docker cp "${repo_root}/test/features/t3code-server/${file}" "${name}:/tmp/${file}"
 done
@@ -283,8 +293,8 @@ docker exec --user vscode "${name}" node /tmp/native-update.cjs
 launcher_pid="$(docker exec "${name}" pgrep --full --exact '.*/service-launcher __service-launcher')"
 old_pid="$(serve_pid)"
 # A later successful native update must expire this deferred local selection.
-docker exec --user vscode "${name}" sudo -n t3code-server-update --force --no-restart 0.1.1
-docker exec --user vscode "${name}" node /tmp/native-update.cjs 0.1.2
+docker exec --user vscode "${name}" sudo -n t3code-server-update --force --no-restart "${native_start_version}"
+docker exec --user vscode "${name}" node /tmp/native-update.cjs "${native_target_version}"
 
 wait_for_outcome() {
     local expected="$1" deadline=$((SECONDS + 120))
@@ -298,16 +308,24 @@ wait_for_outcome() {
     fail "Native update did not reach ${expected}."
 }
 wait_for_outcome committed
+docker exec "${name}" python3 -c '
+import json
+import sys
+with open("/home/vscode/.t3/runtime/service-state.json") as file:
+    state = json.load(file)
+assert state["protocol"] == 4, state
+assert state["activeVersion"] == sys.argv[1], state
+' "${native_target_version}"
 wait_for_console "native update"
-assert_serve 0.1.2 web
-[ "$(docker exec "${name}" /usr/local/bin/t3 --version)" = 't3 v0.1.2' ] || fail "CLI did not follow native state."
+assert_serve "${native_target_version}" web
 docker exec "${name}" test ! -d "/proc/${old_pid}" || fail "Old child survived native update."
 [ "$(docker exec "${name}" pgrep --full --exact '.*/service-launcher __service-launcher')" = "${launcher_pid}" ] || fail "Native update replaced the stable launcher."
 # The stable launcher and newly committed version must survive an s6 restart.
 docker exec "${name}" /command/s6-svc -wD -d /run/service/t3code-server
 docker exec "${name}" /command/s6-svc -u /run/service/t3code-server
 wait_for_console "native update after s6 restart"
-assert_serve 0.1.2 web
+assert_serve "${native_target_version}" web
+[ "$(docker exec "${name}" /usr/local/bin/t3 --version)" = "t3 v${native_target_version}" ] || fail "CLI did not follow native state."
 
 docker exec "${name}" test ! -e /home/vscode/.t3/runtime/queued-runtime
 
@@ -318,8 +336,8 @@ name="t3code-runtime-test-recreated-${RANDOM}-$$"
 docker run --detach --name "${name}" \
     --mount "type=volume,source=${runtime_volume},target=/home/vscode/.t3" \
     --env T3CODE_MODE=desktop --env T3CODE_HOME=/tmp/sample-ignored "${image_prefix}:native" >/dev/null
-wait_for_console "persisted native update with the pinned 0.1.1 image"
-assert_serve 0.1.2 web
+wait_for_console "persisted native update with the pinned ${native_start_version} image"
+assert_serve "${native_target_version}" web
 for file in native-update.cjs failed-runtime.cjs; do
     docker cp "${repo_root}/test/features/t3code-server/${file}" "${name}:/tmp/${file}"
 done
@@ -327,11 +345,11 @@ done
 # The trial writes to SQLite, then exits before activation. Read back its
 # external marker and the restored database so a failed preflight cannot pass.
 docker exec --user vscode "${name}" bash -c '
-    dir=/home/vscode/.t3/runtime/versions/0.1.3-sample.0
+    dir=/home/vscode/.t3/runtime/versions/0.1.14-sample.0
     mkdir -p "$dir"
     cp /tmp/failed-runtime.cjs "$dir/t3"
     chmod +x "$dir/t3"
-    echo 0.1.3-sample.0 >"$dir/.install-complete"
+    echo 0.1.14-sample.0 >"$dir/.install-complete"
 '
 docker exec --user vscode "${name}" node -e '
     const {DatabaseSync}=require("node:sqlite");
@@ -339,7 +357,7 @@ docker exec --user vscode "${name}" node -e '
     db.exec("CREATE TABLE sample_restore (value INTEGER); INSERT INTO sample_restore VALUES (1)");
     db.close();
 '
-docker exec --user vscode "${name}" node /tmp/native-update.cjs 0.1.3-sample.0
+docker exec --user vscode "${name}" node /tmp/native-update.cjs 0.1.14-sample.0
 wait_for_outcome rolled-back
 wait_for_console "native rollback"
 docker exec "${name}" test -f /home/vscode/.t3/sample-trial-started
@@ -349,29 +367,29 @@ docker exec --user vscode "${name}" node -e '
     require("node:assert/strict").equal(db.prepare("SELECT value FROM sample_restore").get().value,1);
     db.close();
 '
-assert_serve 0.1.2 web
+assert_serve "${native_target_version}" web
 
 # Deferred local maintenance must not replace the live runtime or native state.
 old_pid="$(serve_pid)"
-docker exec --user vscode "${name}" sudo -n t3code-server-update --force --no-restart 0.1.1
+docker exec --user vscode "${name}" sudo -n t3code-server-update --force --no-restart "${native_start_version}"
 docker exec "${name}" test -d "/proc/${old_pid}"
-[ "$(docker exec "${name}" t3 --version)" = 't3 v0.1.2' ] || fail "Deferred maintenance changed the live selection."
+[ "$(docker exec "${name}" t3 --version)" = "t3 v${native_target_version}" ] || fail "Deferred maintenance changed the live selection."
 status="$(docker exec "${name}" t3code-server-update --status)"
-[[ "${status}" == *'queued version: 0.1.1'* ]] || fail "Deferred version is absent from status."
+[[ "${status}" == *"queued version: ${native_start_version}"* ]] || fail "Deferred version is absent from status."
 docker exec "${name}" /command/s6-svc -wD -d /run/service/t3code-server
 docker exec "${name}" /command/s6-svc -u /run/service/t3code-server
 wait_for_console "deferred local downgrade"
-assert_serve 0.1.1 web
-[ "$(docker exec "${name}" t3 --version)" = 't3 v0.1.1' ] || fail "Deferred maintenance was not applied."
+assert_serve "${native_start_version}" web
+[ "$(docker exec "${name}" t3 --version)" = "t3 v${native_start_version}" ] || fail "Deferred maintenance was not applied."
 # Cached local maintenance selects the release without starting a stopped service.
 docker exec "${name}" /command/s6-svc -wD -d /run/service/t3code-server
-maintenance="$(docker exec --user vscode "${name}" sudo -n t3code-server-update 0.1.2)"
-[[ "${maintenance}" == *'Reusing the installed T3 Code 0.1.2 runtime.'* ]] || fail "Cached runtime was not reused."
+maintenance="$(docker exec --user vscode "${name}" sudo -n t3code-server-update "${native_target_version}")"
+[[ "${maintenance}" == *"Reusing the installed T3 Code ${native_target_version} runtime."* ]] || fail "Cached runtime was not reused."
 [ "$(docker exec "${name}" /command/s6-svstat -o wantedup /run/service/t3code-server)" = false ] || fail "Local maintenance started a stopped service."
 [ -z "$(serve_pid)" ] || fail "Local maintenance left a child running in the stopped service."
 docker exec "${name}" /command/s6-svc -u /run/service/t3code-server
 wait_for_console "cached local update after an explicit start"
-assert_serve 0.1.2 web
+assert_serve "${native_target_version}" web
 root_owned="$(docker exec "${name}" find /home/vscode/.t3/runtime -user root)"
 [ -z "${root_owned}" ] || fail "Native update or maintenance left root-owned runtime files."
 # Status through sudo must read user-controlled links only as the service user.

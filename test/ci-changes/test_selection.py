@@ -33,6 +33,9 @@ class SelectionTests(unittest.TestCase):
     def test_sdk_script_selects_only_sdk_features(self):
         self.assertEqual(ci.select(["scripts/test-sdk-features.sh"]), ["dart", "flutter"])
 
+    def test_t3code_upstream_script_selects_only_t3code_server(self):
+        self.assertEqual(ci.select(["scripts/test-t3code-upstream.sh"]), ["t3code-server"])
+
     def test_vector_runtime_selects_vector(self):
         self.assertEqual(ci.select(["scripts/test-vector-runtime.sh"]), ["vector"])
         self.assertEqual(ci.select(["src/features/vector/install.sh"]), ["vector"])

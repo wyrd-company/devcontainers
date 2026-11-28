@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.1
+
+### Fixes
+
+- Allow the T3 Code service to restart after native updates write launcher state in protocol 4.
+
 ## 2.2.0
 
 ### Features

@@ -10,8 +10,8 @@ if (process.argv[2] === "__service-preflight") {
   console.log(
     JSON.stringify({
       status: "ready",
-      version: "0.1.3-sample.0",
-      launcherProtocol: 3,
+      version: "0.1.14-sample.0",
+      launcherProtocol: 4,
     }),
   );
 } else {

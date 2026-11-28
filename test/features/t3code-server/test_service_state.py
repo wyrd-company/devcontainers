@@ -82,7 +82,13 @@ class RuntimeStateTests(unittest.TestCase):
     def test_corrupt_state_fails_closed_including_entry_and_bootstrap(self):
         (self.runtime / 'selected-version').write_text('1.2.3')
         path = self.runtime / 'service-state.json'
-        for value in ('{', '[]', '{"protocol":5,"activeVersion":"1.2.3"}', '{"protocol":3,"activeVersion":"../../sample"}'):
+        inconsistent_update = json.dumps({
+            'protocol': 4,
+            'activeVersion': '1.2.3',
+            'update': {'id': 'sample-update', 'status': 'committed', 'fromVersion': '1.2.3', 'targetVersion': '1.2.4'},
+        })
+        for value in ('{', '[]', '{"protocol":5,"activeVersion":"1.2.3"}',
+                      '{"protocol":3,"activeVersion":"../../sample"}', inconsistent_update):
             path.write_text(value)
             for command in ('selected-version', 'selected-entry', 'bootstrap'):
                 with self.subTest(value=value, command=command):
@@ -114,14 +120,23 @@ class RuntimeStateTests(unittest.TestCase):
         self.install('1.2.3')
         self.run_runtime('select', '1.2.3')
         path = self.runtime / 'service-state.json'
-        state = {'protocol': 4, 'activeVersion': '1.2.3', 'update': {'id': 'sample-update', 'status': 'pending', 'fromVersion': '1.2.3', 'targetVersion': '1.2.4', 'dbPath': '/tmp/sample.sqlite'}}
-        path.write_text(json.dumps(state))
         self.queue('1.2.5')
-        self.run_runtime('bootstrap')
-        self.assertEqual(json.loads(path.read_text()), state)
-        self.assertTrue((self.runtime / 'queued-runtime').exists())
         self.install('1.2.6')
-        self.run_runtime('select', '1.2.6', success=False)
+        for protocol in (3, 4):
+            with self.subTest(protocol=protocol):
+                state = {
+                    'protocol': protocol,
+                    'activeVersion': '1.2.3',
+                    'update': {
+                        'id': 'sample-update', 'status': 'pending', 'fromVersion': '1.2.3',
+                        'targetVersion': '1.2.4', 'dbPath': '/tmp/sample.sqlite',
+                    },
+                }
+                path.write_text(json.dumps(state))
+                self.run_runtime('bootstrap')
+                self.assertEqual(json.loads(path.read_text()), state)
+                self.assertTrue((self.runtime / 'queued-runtime').exists())
+                self.run_runtime('select', '1.2.6', success=False)
 
     def test_incomplete_runtime_cannot_be_selected(self):
         directory = self.install('1.2.3')

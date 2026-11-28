@@ -42,7 +42,7 @@ def state(runtime):
     if not path.exists():
         return None
     value = json.loads(path.read_text())
-    if not isinstance(value, dict) or value.get("protocol") != 3:
+    if not isinstance(value, dict) or value.get("protocol") not in (3, 4):
         raise ValueError("Unsupported service-state protocol")
     exact(value.get("activeVersion"))
     update = value.get("update")

@@ -58,6 +58,8 @@ src/
 └── templates/
 ```
 
-Each Feature, the image and the Template is an independent release unit with its own `CHANGELOG.md`. Versions, changelogs and `<unit>@<version>` tags are owned by [intentional](https://github.com/wyrd-company/intentional) (`.intentional/config.yml`). A push of a release tag publishes the docs to [wyrd.foo](https://wyrd.foo): the image docs come from `docs/user/`, and each Feature page from the Feature's `README.md`.
+## Releases
 
 Feature and Template releases use the official Dev Container publishing action. Ubuntu images are rebuilt weekly and on relevant changes, published with provenance and Software Bill of Materials attestations, and retained with twelve dated rollback builds per variant.
+
+See [Releasing Dev Container artifacts](docs/releasing.md) for the maintainer release and registry verification steps.

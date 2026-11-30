@@ -73,6 +73,7 @@ LOGOS = {
     "src/features/docker-in-docker/logo.svg": ("src/features/docker-in-docker", "feature", "docker", 1.0),
     "src/features/docker-outside-of-docker/logo.svg": ("src/features/docker-outside-of-docker", "feature", "docker", 1.0),
     "src/features/go/logo.svg": ("src/features/go", "feature", "gopher", 1.0),
+    "src/features/homebrew/logo.svg": ("src/features/homebrew", "feature", "homebrew", 1.0),
     "src/features/grok-cli/logo.svg": ("src/features/grok-cli", "feature", "grok", 0.95),
     "src/features/openbao-agent/logo.svg": ("src/features/openbao-agent", "feature", "openbao", 1.0),
     "src/features/opencode-cli/logo.svg": ("src/features/opencode-cli", "feature", "opencode", 0.9),

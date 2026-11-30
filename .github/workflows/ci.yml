@@ -99,6 +99,7 @@ jobs:
           - claude-code-cli
           - cursor-agent-cli
           - grok-cli
+          - homebrew
           - opencode-cli
           - pi-coding-agent-cli
         baseImage:

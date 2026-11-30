@@ -6,7 +6,7 @@ The native launcher passes host, port, mode and base directory through environme
 
 Mount the service user's whole `${HOME}/.t3` directory to preserve runtime and application state across rebuilds. No mount is declared automatically.
 
-The installer installs the libraries and fonts T3's headless browser needs (`browserDependencies`). `t3 browser setup` runs the Feature's root-owned script, and `sudo t3 browser setup` installs what is missing; upstream's command would run user-writable code as root. Chrome's sandbox needs the container's host to allow user namespaces: under Docker, a seccomp profile that is Docker's default plus `clone` and `unshare`. See README, Browser.
+The installer installs the libraries and fonts T3's headless browser needs (`browserDependencies`). `t3 browser setup` runs the Feature's root-owned script, and `sudo t3 browser setup` installs what is missing; upstream's command would run user-writable code as root. It runs T3's Chrome as the service user to report whether Chrome's sandbox can start. The sandbox needs the container's host to allow the namespaces Chrome creates: under Docker, Docker's default seccomp profile plus four rules. See README, Browser.
 
 Mint a pairing code manually under the service user's home context:
 

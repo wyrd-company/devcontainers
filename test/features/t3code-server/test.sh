@@ -32,6 +32,10 @@ check "service user may sudo t3 browser setup with upstream's base dir" sudo -n 
 check "sudo t3 browser setup runs the root-owned script" bash -c "sudo -n /usr/local/bin/t3 browser setup | grep -q 'libraries and fonts are installed'"
 check "sudo t3 browser setup rejects other arguments" bash -c "! sudo -n /usr/local/bin/t3 browser setup --sample-unknown"
 check "service user may not sudo other t3 commands" bash -c "! sudo -n -l /usr/local/bin/t3 --version"
+check "sudo t3 with browser setup as one argument does not run the runtime" bash -c "out=\$(sudo -n /usr/local/bin/t3 'browser setup' 2>&1); [ \$? -ne 0 ] && grep -q \"only 'sudo t3 browser setup'\" <<<\"\$out\""
+check "sudo t3 with setup and more as one argument does not run the runtime" bash -c "out=\$(sudo -n /usr/local/bin/t3 browser 'setup --version' 2>&1); [ \$? -ne 0 ] && grep -q \"only 'sudo t3 browser setup'\" <<<\"\$out\""
+check "t3 browser setup reports on Chrome's sandbox" bash -c "/usr/local/bin/t3 browser setup --check | grep -Eq 'sandbox|namespaces'"
+check "t3 browser setup does not use runuser without sudo" bash -c "! /usr/local/bin/t3 browser setup --check 2>&1 | grep -q runuser"
 check "service user may not sudo t3 with browser setup later in its arguments" bash -c "! sudo -n -l /usr/local/bin/t3 thread browser setup"
 check "codex is not installed" bash -c "! command -v codex >/dev/null 2>&1"
 # shellcheck disable=SC2016

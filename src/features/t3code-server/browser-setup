@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # `t3 browser setup` for this Feature. The service user may run it through sudo, so it runs
 # nothing the service user can write: upstream's own setup runs the user's T3 runtime and its
 # downloaded Chrome as root. It installs the libraries and fonts upstream's setup installs and
@@ -91,19 +91,48 @@ missing_packages() {
     done
 }
 
-# Chrome's sandbox needs an unprivileged user namespace. Tested as the user who asked, never root.
+# Chrome's sandbox needs namespaces the container's seccomp profile may refuse. Ask T3's own Chrome,
+# as the user who asked and never as root: it is the user's file. Before T3 has downloaded Chrome,
+# only a user namespace can be probed.
+sandbox_probe() {
+    local chrome
+    chrome="$(find "${1}/tools/chrome-headless-shell" -mindepth 3 -maxdepth 3 -type f -name chrome-headless-shell -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
+    if [ -n "${chrome}" ]; then
+        if timeout 60 "${chrome}" --dump-dom about:blank 2>&1 | grep -q '<html'; then
+            echo "This container allows the namespaces Chrome's sandbox creates (checked with ${chrome})."
+            return 0
+        fi
+        echo "Chrome's sandbox cannot start here (checked with ${chrome})."
+        return 1
+    fi
+    if unshare --user true 2>/dev/null; then
+        echo "This container allows user namespaces. Run this again after T3 downloads its browser, to check Chrome itself."
+        return 0
+    fi
+    echo "Chrome's sandbox cannot start here: this container may not create user namespaces."
+    return 1
+}
+
 sandbox_report() {
-    local user="${SUDO_USER:-$(id -un)}"
-    if [ "${user}" = root ]; then
+    local user home output return_ok
+    if [ "$(id -u)" -ne 0 ]; then
+        user="$(id -un)"
+    elif [ -n "${SUDO_USER-}" ] && [ "${SUDO_USER}" != root ]; then
+        user="${SUDO_USER}"
+    else
         log "Run T3 as a non-root user: Chrome's sandbox cannot start as root."
         return
     fi
-    if runuser -u "${user}" -- unshare --user true 2>/dev/null; then
-        log "Chrome's sandbox can start here."
+    home="$(getent passwd "${user}" | cut -d: -f6)"
+    if [ "$(id -u)" -ne 0 ]; then
+        output="$(sandbox_probe "${home}/.t3")" && return_ok=1 || return_ok=0
     else
-        log "Chrome's sandbox cannot start here: this container may not create user namespaces."
-        log "The container's host must allow it. Under Docker, start the container with a seccomp"
-        log "profile that allows clone and unshare; see the t3code-server Feature README, 'Browser'."
+        output="$(runuser -u "${user}" -- bash -c "$(declare -f sandbox_probe); sandbox_probe ${home@Q}/.t3")" && return_ok=1 || return_ok=0
+    fi
+    log "${output}"
+    if [ "${return_ok}" -eq 0 ]; then
+        log "The container's host must allow it. Under Docker, start the container with a seccomp profile"
+        log "that allows the namespaces Chrome creates; see the t3code-server Feature README, 'Browser'."
     fi
 }
 

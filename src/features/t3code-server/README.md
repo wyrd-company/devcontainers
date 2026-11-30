@@ -85,15 +85,18 @@ To preserve state across rebuilds, configure a mount for the service user's enti
 
 T3's browser previews run a headless [Chrome](https://developer.chrome.com/docs/chromium/headless) that T3 downloads to `<home>/.t3/tools` on first use and keeps current itself, without sudo. With `browserDependencies` on, the installer installs the libraries and fonts it needs, the same packages as upstream's `t3 browser setup`.
 
-`t3 browser setup` runs the Feature's root-owned `/usr/local/lib/t3code-server/browser-setup` instead of upstream's command. The service user may run `sudo t3 browser setup`, which installs whatever is missing; without sudo it only reports. The grant in `/etc/sudoers.d/t3code-server` covers `/usr/local/bin/t3 browser setup` and nothing else `t3` does. Upstream's command is not used because, run as root, it runs the service user's T3 runtime and downloaded Chrome, which the service user can replace.
+`t3 browser setup` runs the Feature's root-owned `/usr/local/lib/t3code-server/browser-setup` instead of upstream's command. The service user may run `sudo t3 browser setup`, which installs whatever is missing; without sudo it only reports. Either way it then runs T3's downloaded Chrome as the service user, never as root, to report whether Chrome's sandbox can start. The grant in `/etc/sudoers.d/t3code-server` covers `/usr/local/bin/t3 browser setup` and nothing else `t3` does. sudo matches the arguments as one space-joined string, so `/usr/local/bin/t3` refuses every other command under sudo rather than run the service user's runtime as root. Upstream's command is not used because, run as root, it runs the service user's T3 runtime and downloaded Chrome, which the service user can replace.
 
-Chrome starts its sandbox in an unprivileged user namespace. Upstream's setup allows that with an [AppArmor](https://apparmor.net/) profile, which a container cannot load. In a container the host decides: Docker's default seccomp profile refuses `clone` and `unshare` with namespace flags, so Chrome fails with `No usable sandbox`, whatever the AppArmor profile. Start the container with a seccomp profile that is Docker's default plus this rule:
+Chrome starts its sandbox in an unprivileged user namespace. Upstream's setup allows that with an [AppArmor](https://apparmor.net/) profile, which a container cannot load. In a container the host decides: Docker's default seccomp profile refuses `clone` and `unshare` with namespace flags, so Chrome fails with `No usable sandbox`, whatever the AppArmor profile. Start the container with a seccomp profile that is Docker's default, for the host's Docker release, plus rules that allow only the namespaces Chrome creates. With `CLONE_NEWUSER`, `CLONE_NEWPID` and `CLONE_NEWNET` as `U`, `P` and `N`, masked over Docker's namespace flags (`0x7E020000`):
 
-```json
-{ "names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW" }
-```
+| Syscall   | Namespace flags | Chrome uses it for                                |
+| --------- | --------------- | ------------------------------------------------- |
+| `unshare` | `U`             | checking that it can create a user namespace      |
+| `clone`   | `U`             | checking that it can create a user namespace      |
+| `clone`   | `U\|P\|N`       | its sandbox                                       |
+| `clone`   | `P`             | each renderer, forked from inside its sandbox     |
 
-and pass it with `--security-opt seccomp=<path>` (`securityOpt` in `devcontainer.json`). `t3 browser setup` reports whether the sandbox can start. The Feature does not turn Chrome's sandbox off.
+Each is a `SCMP_CMP_MASKED_EQ` rule on argument 0 with `value` `2114060288` and `valueTwo` the flags. Chrome 158 fails to start when any one is missing; mount, UTS, IPC and cgroup namespaces stay refused. Pass the profile with `--security-opt seccomp=<path>` (`securityOpt` in `devcontainer.json`). `t3 browser setup` reports whether the sandbox can start. The Feature does not turn Chrome's sandbox off.
 
 ## Caddy
 

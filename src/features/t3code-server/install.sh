@@ -92,14 +92,20 @@ if [ "${BROWSERDEPENDENCIES:-true}" = true ]; then
 fi
 
 # `t3` on PATH always runs the version the service is selected to run, except
-# `t3 browser setup`: the service user may run that through sudo, so it runs the
-# root-owned browser-setup instead of the user-writable runtime.
+# `t3 browser setup`, which runs the root-owned browser-setup. The service user may
+# run `t3 browser setup` through sudo. sudo matches the arguments as one space-joined
+# string, so `sudo t3 "browser setup"` matches the grant too: under sudo the wrapper
+# never falls through to the user-writable runtime.
 cat >/usr/local/bin/t3 <<EOF
-#!/usr/bin/env bash
+#!/bin/bash
 set -euo pipefail
 if [ "\${1-}" = browser ] && [ "\${2-}" = setup ]; then
     shift 2
     exec ${lib_dir@Q}/browser-setup "\$@"
+fi
+if [ "\$(id -u)" -eq 0 ] && [ -n "\${SUDO_USER-}" ] && [ "\${SUDO_USER}" != root ]; then
+    echo "t3: through sudo, only 'sudo t3 browser setup' is allowed; run other t3 commands without sudo." >&2
+    exit 1
 fi
 exec "\$(${lib_dir@Q}/t3code-runtime selected-entry)" "\$@"
 EOF

@@ -3,7 +3,7 @@
   "version": "2.2.1",
   "name": "T3 Code Server",
   "documentationURL": "https://github.com/wyrd-company/devcontainers/tree/main/src/features/t3code-server",
-  "description": "Installs upstream T3 Code, runs its native update launcher under s6-overlay, and supports client-driven updates plus local maintenance with t3code-server-update.",
+  "description": "Installs upstream T3 Code and its browser's libraries and fonts, runs its native update launcher under s6-overlay, and supports client-driven updates plus local maintenance with t3code-server-update.",
   "options": {
     "version": {
       "type": "string",
@@ -30,6 +30,11 @@
       "type": "string",
       "default": "automatic",
       "description": "User account to run the service as. `automatic` prefers the remote user, container user, `vscode`, then `root`."
+    },
+    "browserDependencies": {
+      "type": "boolean",
+      "default": true,
+      "description": "Install the libraries and fonts T3's headless browser needs. `sudo t3 browser setup` installs them later when this is off."
     },
     "dnsName": {
       "type": "string",

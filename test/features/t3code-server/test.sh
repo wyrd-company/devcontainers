@@ -24,6 +24,15 @@ check "sudo grant for the update command is installed" test -f /etc/sudoers.d/t3
 check "service user may sudo the update command" sudo -n -l /usr/local/bin/t3code-server-update
 check "service user may sudo the update command with arguments" sudo -n -l /usr/local/bin/t3code-server-update --status
 check "sudoers grant is valid" sudo -n /usr/local/bin/t3code-server-update --status
+check "browser setup is root-owned" test "$(stat -c %U:%a /usr/local/lib/t3code-server/browser-setup)" = root:755
+check "browser libraries are installed" dpkg-query -W libnss3 libgbm1 libxkbcommon0 fontconfig fonts-liberation
+check "t3 browser setup reports without sudo" bash -c "/usr/local/bin/t3 browser setup --check | grep -q 'libraries and fonts are installed'"
+check "service user may sudo t3 browser setup" sudo -n -l /usr/local/bin/t3 browser setup
+check "service user may sudo t3 browser setup with upstream's base dir" sudo -n -l /usr/local/bin/t3 browser setup --base-dir "${T3_HOME}/.t3"
+check "sudo t3 browser setup runs the root-owned script" bash -c "sudo -n /usr/local/bin/t3 browser setup | grep -q 'libraries and fonts are installed'"
+check "sudo t3 browser setup rejects other arguments" bash -c "! sudo -n /usr/local/bin/t3 browser setup --sample-unknown"
+check "service user may not sudo other t3 commands" bash -c "! sudo -n -l /usr/local/bin/t3 --version"
+check "service user may not sudo t3 with browser setup later in its arguments" bash -c "! sudo -n -l /usr/local/bin/t3 thread browser setup"
 check "codex is not installed" bash -c "! command -v codex >/dev/null 2>&1"
 # shellcheck disable=SC2016
 check "service wrapper uses the service base directory" grep -q -- '--base-dir "${HOME}/.t3"' /usr/local/bin/t3code-server

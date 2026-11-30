@@ -44,6 +44,7 @@ install -m 0755 "$(dirname "$0")/service-state.py" "${lib_dir}/service-state.py"
 install -m 0755 "$(dirname "$0")/t3code-runtime" "${lib_dir}/t3code-runtime"
 install -m 0755 "$(dirname "$0")/resolve-executable.cjs" "${lib_dir}/resolve-executable.cjs"
 install -m 0755 "$(dirname "$0")/resolve-package-source.py" "${lib_dir}/resolve-package-source.py"
+install -m 0755 "$(dirname "$0")/browser-setup" "${lib_dir}/browser-setup"
 install -m 0755 "$(dirname "$0")/t3code-server-update" /usr/local/bin/t3code-server-update
 
 mapfile -t resolution < <(python3 "${lib_dir}/resolve-package-source.py" "${VERSION}" "${arch}")
@@ -85,10 +86,21 @@ case "${package_kind}" in
 esac
 "${lib_dir}/t3code-runtime" select "${resolved_version}"
 
-# `t3` on PATH always runs the version the service is selected to run.
+if [ "${BROWSERDEPENDENCIES:-true}" = true ]; then
+    log "Installing the libraries and fonts T3's browser needs"
+    "${lib_dir}/browser-setup" --packages-only
+fi
+
+# `t3` on PATH always runs the version the service is selected to run, except
+# `t3 browser setup`: the service user may run that through sudo, so it runs the
+# root-owned browser-setup instead of the user-writable runtime.
 cat >/usr/local/bin/t3 <<EOF
 #!/usr/bin/env bash
 set -euo pipefail
+if [ "\${1-}" = browser ] && [ "\${2-}" = setup ]; then
+    shift 2
+    exec ${lib_dir@Q}/browser-setup "\$@"
+fi
 exec "\$(${lib_dir@Q}/t3code-runtime selected-entry)" "\$@"
 EOF
 chmod 0755 /usr/local/bin/t3
@@ -152,11 +164,13 @@ EOF
 chmod 0755 "${service_dir}/run"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/t3code-server
 
-# The service user updates the service with its own command and nothing else.
+# The service user updates the service and sets up its browser with root-owned commands and nothing else.
 if [ "${service_user}" != root ] && command -v visudo >/dev/null 2>&1; then
     cat >/etc/sudoers.d/t3code-server <<EOF
 # Let the T3 Code service user update the service in place.
 ${service_user} ALL=(root) NOPASSWD: /usr/local/bin/t3code-server-update, /usr/local/bin/t3code-server-update *
+# Let it install its browser's libraries and fonts. /usr/local/bin/t3 hands this to a root-owned script.
+${service_user} ALL=(root) NOPASSWD: /usr/local/bin/t3 browser setup, /usr/local/bin/t3 browser setup *
 EOF
     chmod 0440 /etc/sudoers.d/t3code-server
     visudo --check --file=/etc/sudoers.d/t3code-server >/dev/null
@@ -177,3 +191,4 @@ fi
 installed_version="$(run_as_user "${service_user}" env HOME="${service_home}" /usr/local/bin/t3 --version)"
 "$(dirname "$0")/verify-version.sh" "${installed_version}" "${resolved_version}"
 log "Installed T3 Code ${installed_version}"
+rm -rf /var/lib/apt/lists/*

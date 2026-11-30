@@ -6,14 +6,15 @@ The Feature requires a Debian/Ubuntu image with s6-overlay 3 already installed. 
 
 ## Options
 
-| Option        | Type   | Default     | Description                                                                                                                                                                          |
-| ------------- | ------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `version`     | string | `latest`    | T3 Code version. An exact version or `latest` installs the upstream release archive; `latest` follows GitHub's latest upstream release. Any other value is an npm range or dist-tag. |
-| `port`        | string | `3773`      | Port exposed by the T3 Code server.                                                                                                                                                  |
-| `host`        | string | `0.0.0.0`   | Interface to bind the T3 Code server to.                                                                                                                                             |
-| `serveMode`   | string | `""`        | Optional T3 runtime mode passed to `t3 serve --mode`. Empty preserves the T3 CLI default.                                                                                            |
-| `serviceUser` | string | `automatic` | User account that runs T3 and owns its runtime state. Automatic selection prefers the remote user, container user, `vscode`, then `root`.                                            |
-| `dnsName`     | string | `""`        | Optional fully qualified DNS name exposed through the [Caddy](https://caddyserver.com/) Feature.                                                                                     |
+| Option                | Type    | Default     | Description                                                                                                                                                                          |
+| --------------------- | ------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`             | string  | `latest`    | T3 Code version. An exact version or `latest` installs the upstream release archive; `latest` follows GitHub's latest upstream release. Any other value is an npm range or dist-tag. |
+| `port`                | string  | `3773`      | Port exposed by the T3 Code server.                                                                                                                                                  |
+| `host`                | string  | `0.0.0.0`   | Interface to bind the T3 Code server to.                                                                                                                                             |
+| `serveMode`           | string  | `""`        | Optional T3 runtime mode passed to `t3 serve --mode`. Empty preserves the T3 CLI default.                                                                                            |
+| `serviceUser`         | string  | `automatic` | User account that runs T3 and owns its runtime state. Automatic selection prefers the remote user, container user, `vscode`, then `root`.                                            |
+| `browserDependencies` | boolean | `true`      | Install the libraries and fonts T3's headless browser needs. `sudo t3 browser setup` installs them later when this is off.                                                           |
+| `dnsName`             | string  | `""`        | Optional fully qualified DNS name exposed through the [Caddy](https://caddyserver.com/) Feature.                                                                                     |
 
 ## Example usage
 
@@ -79,6 +80,20 @@ Local maintenance downloads and verifies a separate staged runtime before stoppi
 The service user may run `t3code-server-update` through `sudo`; the grant is limited to that command in `/etc/sudoers.d/t3code-server`. Downloads, staging and runtime selection run as the service user. Root controls s6 only. As root, restart manually with `/command/s6-svc -r /run/service/t3code-server`.
 
 To preserve state across rebuilds, configure a mount for the service user's entire `<home>/.t3` directory, including `runtime` and `userdata`. A named volume is populated from the image on its first use. A bind mount must already contain an initialized runtime tree. The Feature declares no persistent mount.
+
+## Browser
+
+T3's browser previews run a headless [Chrome](https://developer.chrome.com/docs/chromium/headless) that T3 downloads to `<home>/.t3/tools` on first use and keeps current itself, without sudo. With `browserDependencies` on, the installer installs the libraries and fonts it needs, the same packages as upstream's `t3 browser setup`.
+
+`t3 browser setup` runs the Feature's root-owned `/usr/local/lib/t3code-server/browser-setup` instead of upstream's command. The service user may run `sudo t3 browser setup`, which installs whatever is missing; without sudo it only reports. The grant in `/etc/sudoers.d/t3code-server` covers `/usr/local/bin/t3 browser setup` and nothing else `t3` does. Upstream's command is not used because, run as root, it runs the service user's T3 runtime and downloaded Chrome, which the service user can replace.
+
+Chrome starts its sandbox in an unprivileged user namespace. Upstream's setup allows that with an [AppArmor](https://apparmor.net/) profile, which a container cannot load. In a container the host decides: Docker's default seccomp profile refuses `clone` and `unshare` with namespace flags, so Chrome fails with `No usable sandbox`, whatever the AppArmor profile. Start the container with a seccomp profile that is Docker's default plus this rule:
+
+```json
+{ "names": ["clone", "unshare"], "action": "SCMP_ACT_ALLOW" }
+```
+
+and pass it with `--security-opt seccomp=<path>` (`securityOpt` in `devcontainer.json`). `t3 browser setup` reports whether the sandbox can start. The Feature does not turn Chrome's sandbox off.
 
 ## Caddy
 

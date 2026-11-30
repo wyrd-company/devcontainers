@@ -130,6 +130,7 @@ jobs:
           - caddy
           - caddy-header-auth
           - dagu
+          - homebrew
           - openbao-agent
           - opentelemetry-collector
           - grok-cli

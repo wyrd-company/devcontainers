@@ -41,6 +41,9 @@ discovery:
       path: src/features/grok-cli/devcontainer-feature.json
       release-unit: grok-cli
     - detector: devcontainer-feature
+      path: src/features/homebrew/devcontainer-feature.json
+      release-unit: homebrew
+    - detector: devcontainer-feature
       path: src/features/openbao-agent/devcontainer-feature.json
       release-unit: openbao-agent
     - detector: devcontainer-feature
@@ -204,6 +207,17 @@ release-units:
         template: '{id}@{version}'
   grok-cli:
     path: src/features/grok-cli
+    projections:
+      - adapter: json
+        file: devcontainer-feature.json
+        mode: committed
+        pointer: /version
+    tags:
+      primary:
+        role: primary
+        template: '{id}@{version}'
+  homebrew:
+    path: src/features/homebrew
     projections:
       - adapter: json
         file: devcontainer-feature.json

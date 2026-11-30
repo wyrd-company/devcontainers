@@ -127,6 +127,11 @@ products:
       - kind: devcontainer-feature
     source: src/features/grok-cli
     logo: logo.svg
+  homebrew:
+    kinds:
+      - kind: devcontainer-feature
+    source: src/features/homebrew
+    logo: logo.svg
   openbao-agent:
     kinds:
       - kind: devcontainer-feature

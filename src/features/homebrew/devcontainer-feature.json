@@ -1,0 +1,17 @@
+{
+  "id": "homebrew",
+  "version": "0.0.0",
+  "name": "Homebrew",
+  "documentationURL": "https://github.com/wyrd-company/devcontainers/tree/main/src/features/homebrew",
+  "description": "Installs Homebrew for the Dev Container user without cloning homebrew/core; formulae come from Homebrew's JSON API.",
+  "options": {},
+  "containerEnv": {
+    "HOMEBREW_PREFIX": "/home/linuxbrew/.linuxbrew",
+    "HOMEBREW_CELLAR": "/home/linuxbrew/.linuxbrew/Cellar",
+    "HOMEBREW_REPOSITORY": "/home/linuxbrew/.linuxbrew/Homebrew",
+    "PATH": "/home/linuxbrew/.linuxbrew/bin:/home/linuxbrew/.linuxbrew/sbin:${PATH}",
+    "MANPATH": "/home/linuxbrew/.linuxbrew/share/man:${MANPATH}",
+    "INFOPATH": "/home/linuxbrew/.linuxbrew/share/info:${INFOPATH}"
+  },
+  "installsAfter": ["ghcr.io/devcontainers/features/common-utils"]
+}

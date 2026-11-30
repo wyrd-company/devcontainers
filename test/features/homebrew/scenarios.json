@@ -1,0 +1,24 @@
+{
+  "homebrew-debian-root": {
+    "image": "debian:bookworm",
+    "features": {
+      "homebrew": {}
+    }
+  },
+  "homebrew-ubuntu-vscode": {
+    "image": "mcr.microsoft.com/devcontainers/base:noble",
+    "remoteUser": "vscode",
+    "updateRemoteUserUID": false,
+    "features": {
+      "homebrew": {}
+    }
+  },
+  "homebrew-ubuntu-root-remote-user": {
+    "image": "mcr.microsoft.com/devcontainers/base:noble",
+    "remoteUser": "root",
+    "updateRemoteUserUID": false,
+    "features": {
+      "homebrew": {}
+    }
+  }
+}

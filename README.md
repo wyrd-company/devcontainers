@@ -40,6 +40,7 @@ It defaults to Ubuntu 24.04 LTS (`noble`) and can select Ubuntu 26.04 LTS (`reso
 - [`ghcr.io/wyrd-company/devcontainers/vector:2`](src/features/vector/README.md) — Vector pipelines hot-loaded from a directory
 - `ghcr.io/wyrd-company/devcontainers/openbao-agent:2` — deprecated
 - `ghcr.io/wyrd-company/devcontainers/go:1`
+- [`ghcr.io/wyrd-company/devcontainers/homebrew:1`](src/features/homebrew/README.md) — Homebrew without the homebrew/core checkout
 - `ghcr.io/wyrd-company/devcontainers/sshd:1`
 - `ghcr.io/wyrd-company/devcontainers/docker-outside-of-docker:1`
 - `ghcr.io/wyrd-company/devcontainers/docker-in-docker:1`

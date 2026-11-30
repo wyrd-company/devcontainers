@@ -1,0 +1,176 @@
+#!/bin/bash
+# `t3 browser setup` for this Feature. The service user may run it through sudo, so it runs
+# nothing the service user can write: upstream's own setup runs the user's T3 runtime and its
+# downloaded Chrome as root. It installs the libraries and fonts upstream's setup installs and
+# reports whether Chrome can start its sandbox. Upstream's AppArmor step loads a profile into the
+# kernel, which a container cannot do; the container's host decides that (see the Feature README).
+
+set -euo pipefail
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+# Upstream's DEBIAN_PACKAGES (src/cli/PreviewBrowserHost.ts): each entry lists alternative names,
+# newest first; the first one apt offers is installed.
+LIBRARIES=(
+    libnss3
+    "libglib2.0-0t64 libglib2.0-0"
+    "libatk1.0-0t64 libatk1.0-0"
+    "libatk-bridge2.0-0t64 libatk-bridge2.0-0"
+    "libatspi2.0-0t64 libatspi2.0-0"
+    libdbus-1-3
+    libx11-6
+    libxcb1
+    libxcomposite1
+    libxdamage1
+    libxext6
+    libxfixes3
+    libxrandr2
+    libxkbcommon0
+    libgbm1
+    "libasound2t64 libasound2"
+    libexpat1
+)
+# Upstream's FONT_PACKAGES (src/cli/browser.ts).
+FONTS=(fontconfig fonts-liberation)
+
+log() {
+    echo "[t3 browser setup] $*"
+}
+
+err() {
+    echo "[t3 browser setup] ERROR: $*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<'EOF'
+Usage: sudo t3 browser setup [--base-dir <dir>]
+       t3 browser setup --check
+       browser-setup --packages-only
+
+Installs the libraries and fonts T3's headless browser needs, then reports whether
+Chrome can start its sandbox in this container. --base-dir is accepted for
+compatibility with upstream T3 and ignored. --check only reports. --packages-only
+installs without the sandbox report, for the Feature installer.
+EOF
+}
+
+installed() {
+    [ "$(dpkg-query -W -f='${db:Status-Status}' "$1" 2>/dev/null)" = installed ]
+}
+
+offered() {
+    local candidate
+    candidate="$(apt-cache policy "$1" 2>/dev/null | sed -n 's/^ *Candidate: *//p')"
+    [ -n "${candidate}" ] && [ "${candidate}" != "(none)" ]
+}
+
+# Prints the packages still to install, one per line.
+missing_packages() {
+    local entry name choice
+    for entry in "${LIBRARIES[@]}" "${FONTS[@]}"; do
+        choice=""
+        # shellcheck disable=SC2086
+        for name in ${entry}; do
+            if installed "${name}"; then
+                choice=installed
+                break
+            fi
+        done
+        [ "${choice}" = installed ] && continue
+        # shellcheck disable=SC2086
+        for name in ${entry}; do
+            if offered "${name}"; then
+                choice="${name}"
+                break
+            fi
+        done
+        # Nothing offered yet (empty package lists): install the newest name and let apt decide.
+        echo "${choice:-${entry%% *}}"
+    done
+}
+
+# Chrome's sandbox needs namespaces the container's seccomp profile may refuse. Ask T3's own Chrome,
+# as the user who asked and never as root: it is the user's file. Before T3 has downloaded Chrome,
+# only a user namespace can be probed.
+sandbox_probe() {
+    local chrome
+    chrome="$(find "${1}/tools/chrome-headless-shell" -mindepth 3 -maxdepth 3 -type f -name chrome-headless-shell -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
+    if [ -n "${chrome}" ]; then
+        if timeout 60 "${chrome}" --dump-dom about:blank 2>&1 | grep -q '<html'; then
+            echo "This container allows the namespaces Chrome's sandbox creates (checked with ${chrome})."
+            return 0
+        fi
+        echo "Chrome's sandbox cannot start here (checked with ${chrome})."
+        return 1
+    fi
+    if unshare --user true 2>/dev/null; then
+        echo "This container allows user namespaces. Run this again after T3 downloads its browser, to check Chrome itself."
+        return 0
+    fi
+    echo "Chrome's sandbox cannot start here: this container may not create user namespaces."
+    return 1
+}
+
+sandbox_report() {
+    local user home output return_ok
+    if [ "$(id -u)" -ne 0 ]; then
+        user="$(id -un)"
+    elif [ -n "${SUDO_USER-}" ] && [ "${SUDO_USER}" != root ]; then
+        user="${SUDO_USER}"
+    else
+        log "Run T3 as a non-root user: Chrome's sandbox cannot start as root."
+        return
+    fi
+    home="$(getent passwd "${user}" | cut -d: -f6)"
+    if [ "$(id -u)" -ne 0 ]; then
+        output="$(sandbox_probe "${home}/.t3")" && return_ok=1 || return_ok=0
+    else
+        output="$(runuser -u "${user}" -- bash -c "$(declare -f sandbox_probe); sandbox_probe ${home@Q}/.t3")" && return_ok=1 || return_ok=0
+    fi
+    log "${output}"
+    if [ "${return_ok}" -eq 0 ]; then
+        log "The container's host must allow it. Under Docker, start the container with a seccomp profile"
+        log "that allows the namespaces Chrome creates; see the t3code-server Feature README, 'Browser'."
+    fi
+}
+
+check_only=0
+report=1
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --base-dir)
+            [ "$#" -ge 2 ] || err "--base-dir needs a value."
+            shift 2
+            ;;
+        --base-dir=*) shift ;;
+        --check) check_only=1; shift ;;
+        --packages-only) report=0; shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) usage >&2; err "Unknown argument '$1'." ;;
+    esac
+done
+
+if [ "${check_only}" -eq 0 ] && [ "$(id -u)" -ne 0 ]; then
+    check_only=1
+    log "Checking only. To install what is missing, run: sudo t3 browser setup"
+fi
+
+mapfile -t missing < <(missing_packages)
+if [ "${#missing[@]}" -eq 0 ]; then
+    log "The browser's libraries and fonts are installed."
+elif [ "${check_only}" -eq 1 ]; then
+    log "Missing: ${missing[*]}"
+else
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -y
+    # Resolve again now that the package lists are current.
+    mapfile -t missing < <(missing_packages)
+    apt-get install -y --no-install-recommends "${missing[@]}"
+    log "Installed ${missing[*]}."
+fi
+
+if [ "${report}" -eq 1 ]; then
+    sandbox_report
+fi

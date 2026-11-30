@@ -30,7 +30,8 @@ set -euo pipefail
 
 BREW_PREFIX="/home/linuxbrew/.linuxbrew"
 BREW_REPOSITORY="${BREW_PREFIX}/Homebrew"
-USERNAME="${USERNAME:-"${_REMOTE_USER:-"automatic"}"}"
+# As upstream: the prefix owner ignores the remote user, so a root remoteUser still gets a vscode-owned prefix.
+USERNAME="${USERNAME:-"automatic"}"
 
 log() { echo "[homebrew] $*"; }
 err() { echo "[homebrew] ERROR: $*" >&2; exit 1; }

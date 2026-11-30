@@ -1,8 +1,10 @@
 # Homebrew
 
-Installs [Homebrew](https://brew.sh/) in `/home/linuxbrew/.linuxbrew` for the resolved Dev Container user: `vscode`, `node`, `codespace` or the UID 1000 user, in that order, else `root`. The prefix is owned by that user, so `brew install` and `brew update` run without `sudo`.
+Installs [Homebrew](https://brew.sh/) in `/home/linuxbrew/.linuxbrew` for the resolved Dev Container user: `vscode`, `node`, `codespace` or the UID 1000 user, in that order, else `root`. The prefix is owned by that user, so `brew install` and `brew update` run without `sudo`. A `root` `remoteUser` does not change the owner.
 
-The Feature clones `Homebrew/brew` in full, so `brew update` works. It does not clone `homebrew/core`: Homebrew reads formulae and casks from its JSON API. Run `brew tap homebrew/core` in a container that needs the checkout, for example to edit a formula.
+The prefix belongs to the user's UID at image build, as upstream. With the Dev Containers default `updateRemoteUserUID`, a host UID other than the user's (1000 for `vscode`) gives the user a new UID that cannot write the prefix; set `"updateRemoteUserUID": false` or run with that UID.
+
+The Feature clones `Homebrew/brew` in full, so `brew update` works. It does not clone `homebrew/core`: Homebrew reads formulae and casks from its JSON API. Run `brew tap --force homebrew/core` in a container that needs the checkout, for example to edit a formula.
 
 It sets `HOMEBREW_PREFIX`, `HOMEBREW_CELLAR`, `HOMEBREW_REPOSITORY`, and puts Homebrew's `bin` and `sbin` first on `PATH`, with its `man` and `info` pages on `MANPATH` and `INFOPATH`.
 

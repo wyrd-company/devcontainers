@@ -1,6 +1,6 @@
 {
   "id": "homebrew",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "name": "Homebrew",
   "documentationURL": "https://github.com/wyrd-company/devcontainers/tree/main/src/features/homebrew",
   "description": "Installs Homebrew for the Dev Container user without cloning homebrew/core; formulae come from Homebrew's JSON API.",

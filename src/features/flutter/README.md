@@ -18,11 +18,7 @@ Linux desktop tools include [Clang](https://clang.llvm.org/), [CMake](https://cm
 DRI and utilities. Both architecture-specific system pkg-config directories are exported. Mesa
 software rendering defaults to `LIBGL_ALWAYS_SOFTWARE=1` and `GALLIUM_DRIVER=llvmpipe`.
 
-Android installs [OpenJDK](https://openjdk.org/) 17, command-line tools (verified against the SHA256 published on the Android
-Studio download page), platform-tools, the selected platform, and build-tools. SDK package downloads
-use sdkmanager. Installation accepts Android SDK licenses. Google's Linux
-native Android tools may require amd64; use `androidSdk: false` for Dart, Flutter web, and
-Linux-only work on arm64. Android emulators and an attached display are not provided.
+Android installs [OpenJDK](https://openjdk.org/) 17 and a pinned Android command-line tools archive from Google. The Feature verifies the archive's SHA-256 before extracting it. The included `sdkmanager` installs platform-tools, the selected platform, and build-tools. Installation accepts Android SDK licenses. Google's Linux native Android tools may require amd64. Use `androidSdk: false` for Dart, Flutter web, and Linux-only work on arm64. Android emulators and an attached display are not provided.
 
 Configuration and cache stay in native locations: `~/.config/flutter`, `~/.pub-cache`, `~/.android`,
 and the SDK directories. Mount those paths explicitly if you want persistence; no mounts are

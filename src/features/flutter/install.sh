@@ -26,20 +26,11 @@ export PATH="/usr/local/bin:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 install_android_cmdline_tools() {
-    curl -fsSL https://developer.android.com/studio -o "$work/android.html"
-    python3 - "$work/android.html" > "$work/android-download" <<'PYTHON'
-import re, sys
-page = open(sys.argv[1]).read()
-rows = re.findall(r'<tr\b[^>]*>(.*?)</tr>', page, re.S)
-for row in rows:
-    name = re.search(r'commandlinetools-linux-[0-9]+_latest\.zip', row)
-    checksum = re.search(r'\b[a-fA-F0-9]{64}\b', row)
-    if name and checksum:
-        print(name[0], checksum[0]); break
-else:
-    sys.exit('Could not find Android Linux command-line tools and SHA256.')
-PYTHON
-    read -r archive checksum < "$work/android-download"
+    # Revision 22.0 retains the Java sdkmanager used by this Feature.
+    # Google's repository2-4.xml provides the archive name. Homebrew records its SHA-256:
+    # https://github.com/Homebrew/homebrew-cask/blob/1c940f64a49d2d6e2c7306c579d3723fb42145d4/Casks/a/android-commandlinetools.rb
+    local archive="commandlinetools-linux-15859902_latest.zip"
+    local checksum="4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583"
     curl -fsSL "https://dl.google.com/android/repository/$archive" -o "$work/android.zip"
     printf '%s  %s\n' "$checksum" "$work/android.zip" | sha256sum -c -
     unzip -q "$work/android.zip" -d "$work/android"
@@ -50,7 +41,6 @@ install_android_packages() {
   install_android_cmdline_tools
 
   (yes || true) | sdkmanager --sdk_root="${ANDROID_HOME}" \
-    "cmdline-tools;latest" \
     "platform-tools" \
     "platforms;android-${ANDROID_API_LEVEL}" \
     "build-tools;${ANDROID_BUILD_TOOLS_VERSION}"

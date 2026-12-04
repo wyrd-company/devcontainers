@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+### Fixes
+
+- Restore Flutter installation with Android SDK tooling by pinning the command-line tools archive and verifying its SHA-256.
+
 ## 1.0.0
 
 Graduates from `0.x` to `1.0.0`.

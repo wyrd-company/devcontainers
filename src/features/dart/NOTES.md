@@ -1,8 +1,6 @@
 # Dart SDK
 
-The standalone [Dart](https://dart.dev/) SDK installs into `/opt/dart-sdk`. The remote
-user owns it, and `dart` is available globally. Pub stores packages in `~/.pub-cache`.
-Mount that path explicitly to keep it across rebuilds; no mounts are declared.
+The standalone [Dart](https://dart.dev/) SDK installs into `/opt/dart-sdk`. The remote user owns it, and `dart` is available globally. Pub stores packages in `~/.pub-cache`. Mount that path explicitly to keep it across rebuilds; no mounts are declared.
 
 ## Trademarks
 

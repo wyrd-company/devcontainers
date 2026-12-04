@@ -30,6 +30,9 @@ class SelectionTests(unittest.TestCase):
     def test_flutter_does_not_select_dart(self):
         self.assertEqual(ci.select(["src/features/flutter/install.sh"]), ["flutter"])
 
+    def test_flutter_android_checksum_test_selects_flutter(self):
+        self.assertEqual(ci.select(["test/features/flutter/test-android-checksum.sh"]), ["flutter"])
+
     def test_sdk_script_selects_only_sdk_features(self):
         self.assertEqual(ci.select(["scripts/test-sdk-features.sh"]), ["dart", "flutter"])
 

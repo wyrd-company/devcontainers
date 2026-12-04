@@ -70,6 +70,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: Reject invalid SDK options before installation
         run: sudo bash test/features/dart/test-validation.sh
+      - name: Reject Android tools with a mismatched checksum
+        if: matrix.android
+        run: bash test/features/flutter/test-android-checksum.sh
       - name: Test Dart alone and Flutter with Dart
         run: ANDROID_SDK=${{ matrix.android }} ./scripts/test-sdk-features.sh ${{ matrix.image }}
 

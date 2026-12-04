@@ -1,17 +1,10 @@
 # Flutter SDK
 
-The [Flutter](https://flutter.dev/) SDK installs into `/opt/flutter` and depends on
-the [Dart](https://dart.dev/) Feature. Flutter keeps its matching Dart SDK internally;
-the global `dart` command uses the standalone installation.
+The [Flutter](https://flutter.dev/) SDK installs into `/opt/flutter` and depends on the [Dart](https://dart.dev/) Feature. Flutter keeps its matching Dart SDK internally; the global `dart` command uses the standalone installation.
 
-Optional [Android](https://developer.android.com/) tooling installs into `/opt/android-sdk`
-and accepts SDK licenses. Linux desktop dependencies and [Mesa](https://www.mesa3d.org/) software rendering
-are included. Native Android tools may require amd64; set `androidSdk: false` for
-Flutter web and Linux-only work on arm64.
+Optional [Android](https://developer.android.com/) tooling installs into `/opt/android-sdk` and accepts SDK licenses. Linux desktop dependencies and [Mesa](https://www.mesa3d.org/) software rendering are included. Native Android tools may require amd64; set `androidSdk: false` for Flutter web and Linux-only work on arm64.
 
-SDKs are user-owned. No mounts are declared. Mount SDK and native user cache paths
-explicitly if they must survive a rebuild. See [README.md](README.md) for options,
-persistence paths.
+SDKs are user-owned. No mounts are declared. Mount SDK and native user cache paths explicitly if they must survive a rebuild. See [README.md](README.md) for options, persistence paths.
 
 ## Trademarks
 

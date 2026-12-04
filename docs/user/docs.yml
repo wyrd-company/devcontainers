@@ -10,10 +10,7 @@ products:
     docs-version: 0.1.4
     tagline: Microsoft's Ubuntu Dev Container base with s6-overlay as PID 1.
     blurb: >-
-      A Dev Container image that keeps the tools, non-root vscode user and
-      metadata of Microsoft's Ubuntu base, adds s6-overlay as PID 1 for
-      long-running services, and limits the vscode user's sudo to package
-      installs and service control.
+      A Dev Container image that keeps the tools, non-root vscode user and metadata of Microsoft's Ubuntu base, adds s6-overlay as PID 1 for long-running services, and limits the vscode user's sudo to package installs and service control.
     status: stable
     category: Dev Containers
     logo: assets/base.svg
@@ -27,11 +24,9 @@ products:
     media:
       - src: assets/base-image.gif
         caption: >-
-          Inside the noble image as vscode, s6-overlay is PID 1, sudo installs a
-          package and lists s6 services, and other sudo commands are denied.
+          Inside the noble image as vscode, s6-overlay is PID 1, sudo installs a package and lists s6 services, and other sudo commands are denied.
         alt: >-
-          A terminal shows s6-svscan as PID 1, a sudo apt-get install of jq, a
-          list of s6-rc services, and sudo id refused for want of a password.
+          A terminal shows s6-svscan as PID 1, a sudo apt-get install of jq, a list of s6-rc services, and sudo id refused for want of a password.
     nav:
       - section: Guide
         groups:

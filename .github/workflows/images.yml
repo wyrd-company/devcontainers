@@ -14,10 +14,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # After CI, publish only when the image sources changed. The schedule and
+  # Read change selection only from trusted main CI runs. The schedule and
   # manual runs always publish so that the image picks up package updates.
   gate:
-    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-latest
     permissions:
       actions: read

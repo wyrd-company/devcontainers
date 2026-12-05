@@ -32,7 +32,7 @@ jobs:
       - name: Download CI change selection
         if: github.event_name == 'workflow_run'
         continue-on-error: true
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ci-changes
           run-id: ${{ github.event.workflow_run.id }}

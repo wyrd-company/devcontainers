@@ -40,7 +40,7 @@ jobs:
 
       # The image workflow reads this to decide whether to publish the base image.
       - name: Upload change selection
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ci-changes
           path: ci-changes.env

@@ -387,6 +387,8 @@ jobs:
       - name: Test OpenBao secret files under s6
         run: ./scripts/test-openbao-secret-files-runtime.sh
 
+  # docker/build-push-action v7 uses Node.js 24. Keep this job on
+  # GitHub-hosted ubuntu-latest or use self-hosted Actions Runner v2.327.1 or newer.
   test-image:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.targets), 'base-image')

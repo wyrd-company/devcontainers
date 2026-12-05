@@ -58,9 +58,9 @@ jobs:
           echo "Publish base image: ${publish}"
           echo "publish=${publish}" >>"${GITHUB_OUTPUT}"
 
-  # The publish and arm64-smoke jobs use docker/login-action v4 and
-  # docker/setup-qemu-action v4, both on Node.js 24. Keep these jobs on
-  # GitHub-hosted ubuntu-latest or use self-hosted Actions Runner v2.327.1 or newer.
+  # Both publish and arm64-smoke use Node.js 24 actions (docker/login-action v4
+  # and docker/setup-qemu-action v4), and publish also uses docker/build-push-action v7.
+  # Keep these jobs on GitHub-hosted ubuntu-latest or use self-hosted Actions Runner v2.327.1 or newer.
   publish:
     needs: gate
     if: needs.gate.outputs.publish == 'true'

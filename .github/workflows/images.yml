@@ -120,6 +120,7 @@ jobs:
           subject-name: ghcr.io/wyrd-company/devcontainers/base
           subject-digest: ${{ steps.publish.outputs.digest }}
           push-to-registry: true
+          create-storage-record: false
 
   arm64-smoke:
     needs: publish

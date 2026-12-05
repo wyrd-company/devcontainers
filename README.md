@@ -59,6 +59,10 @@ src/
 └── templates/
 ```
 
+## Contributor Dev Container
+
+The [repository's Dev Container](.devcontainer/devcontainer.json) uses Node.js 26. Rebuild an existing contributor container to pick up the configured version, then run `node --version` to confirm it reports `v26.x`. Run Feature tests in their own containers so they use the runtime each Feature declares.
+
 ## Releases
 
 Feature and Template releases use the official Dev Container publishing action. Ubuntu images are rebuilt weekly and on relevant changes, published with provenance and Software Bill of Materials attestations, and retained with twelve dated rollback builds per variant.

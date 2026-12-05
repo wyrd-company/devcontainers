@@ -31,7 +31,6 @@ jobs:
     steps:
       - name: Download CI change selection
         if: github.event_name == 'workflow_run'
-        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: ci-changes
@@ -48,8 +47,8 @@ jobs:
           elif [ -f ci-changes.env ]; then
             publish="$(sed -n 's/^images=//p' ci-changes.env)"
           else
-            echo "::warning::CI change selection is unavailable; publishing the base image."
-            publish=true
+            echo "::error::CI change selection is unavailable."
+            exit 1
           fi
           case "${publish}" in
             true|false) ;;

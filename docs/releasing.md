@@ -29,7 +29,7 @@ gh release create "$tag" --verify-tag --notes-file "$notes_path"
 ## Follow publication
 
 - [CD - Dev Container artifacts](../.github/workflows/cd.yml) publishes Features and Templates after successful CI on `main` or on manual dispatch.
-- [CD - Ubuntu images](../.github/workflows/images.yml) publishes after successful CI on `main` when the change selection includes images. It also publishes when the selection artifact is unavailable, on the weekly schedule, and on manual dispatch.
+- [CD - Ubuntu images](../.github/workflows/images.yml) publishes after successful CI on `main` when the downloaded change selection includes images. A missing or invalid selection fails the gate. The weekly schedule and manual dispatch publish independently of CI change selection.
 - [Publish to wyrd.foo](../.github/workflows/publish-docs.yml) publishes docs from the pushed unit tag or the ref supplied to a manual run.
 
 Follow the relevant run at the intended source revision. For Ubuntu images, confirm delivery in GHCR even when the tag and GitHub Release are already in place.

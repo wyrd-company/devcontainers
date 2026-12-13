@@ -2,7 +2,7 @@ Installs the [npm](https://www.npmjs.com/)-distributed [Codex](https://github.co
 
 `serviceUser` defaults to the remote user, container user, `vscode`, then `root`. Set both `startAppServer=false` and `execServer="false"` for CLI-only installation. `remoteControl=true` adds remote control to the shared server and requires [ChatGPT](https://chatgpt.com/) sign-in with `codex login`.
 
-The TUI and [`async-codex-mcp`](https://github.com/wyrd-company/async-codex-mcp) use the private control socket under the same `CODEX_HOME` (default `~/.codex`). Set custom profile paths in `containerEnv`. Mount that native state directory to retain sign-in and history across rebuilds; this Feature declares no mounts.
+The TUI uses the private control socket under the same `CODEX_HOME` (default `~/.codex`). Set custom profile paths in `containerEnv`. Mount that native state directory to retain sign-in and history across rebuilds; this Feature declares no mounts.
 
 `execServer` is a string: `"false"` disables the optional S6 service, `"true"` enables it without authentication, and other values supply quoted CLI flags. Secret files can be mounted at runtime. The installer does not read them; Codex validates and loads them when the service starts.
 

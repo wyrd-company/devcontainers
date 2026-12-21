@@ -1,5 +1,7 @@
-ARG VARIANT="noble@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1"
-FROM mcr.microsoft.com/devcontainers/base:${VARIANT}
+ARG VARIANT=noble
+FROM mcr.microsoft.com/devcontainers/base:noble@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1 AS base-noble
+FROM mcr.microsoft.com/devcontainers/base:resolute@sha256:e15941f70f26542ef9b0ef4bb64f88b8ecdfe8c3372e730ab6e405792805e742 AS base-resolute
+FROM base-${VARIANT}
 
 ARG S6_OVERLAY_VERSION="3.2.3.2"
 ARG TARGETARCH

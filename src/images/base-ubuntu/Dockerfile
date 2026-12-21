@@ -1,4 +1,4 @@
-ARG VARIANT="noble"
+ARG VARIANT="noble@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1"
 FROM mcr.microsoft.com/devcontainers/base:${VARIANT}
 
 ARG S6_OVERLAY_VERSION="3.2.3.2"

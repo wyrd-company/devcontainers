@@ -166,8 +166,9 @@ printf -v quoted_user '%q' "${service_user}"
 printf -v quoted_home '%q' "${service_home}"
 
 cat >/usr/local/bin/openbao-prepare-secrets <<EOF
-#!/usr/bin/env bash
+#!/bin/bash -p
 set -euo pipefail
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 
 parent_dir=/run/openbao
 secrets_dir="\${parent_dir}/secrets"
@@ -336,9 +337,16 @@ touch "${service_dir}/dependencies.d/openbao-secrets"
 if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
     touch "${service_dir}/dependencies.d/ansible-setup"
 fi
+# Root takes no PATH and no variables that load code from the container: they can
+# name files that another user can write.
+root_environment=
+if [ "${service_user}" = root ]; then
+    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"
+fi
 cat >"${service_dir}/run" <<EOF
-#!/command/with-contenv bash
-exec s6-setuidgid ${quoted_user} env HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/openbao-agent-service
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/openbao-agent-service
 EOF
 chmod 0755 "${service_dir}/run"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/openbao-agent
@@ -354,7 +362,7 @@ for run_file in /etc/s6-overlay/s6-rc.d/*/run; do
     grep -Fq openbao-wait-for-secrets "${launcher}" || continue
     install -d -m 0755 "${consumer_dir}/dependencies.d"
     touch "${consumer_dir}/dependencies.d/openbao-secrets"
-    consumer_user="$(sed -nE 's/^exec s6-setuidgid ([^ ]+) .*/\1/p' "${run_file}" | head -n 1)"
+    consumer_user="$(sed -nE 's,^exec (/command/)?s6-setuidgid ([^ ]+) .*,\2,p' "${run_file}" | head -n 1)"
     if [ -n "${consumer_user}" ] && [ "${consumer_user}" != root ] && id -u "${consumer_user}" >/dev/null 2>&1; then
         usermod -aG openbao-secrets "${consumer_user}"
     fi

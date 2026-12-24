@@ -80,6 +80,13 @@ printf -v quoted_user '%q' "${service_user}"
 printf -v quoted_home '%q' "${service_home}"
 printf -v quoted_ocx '%q' "${ocx_binary}"
 printf -v quoted_node '%q' "$(command -v node)"
+# Root takes no PATH and no variables that load code from the container: they can
+# name files that another user can write. Node.js, which runs the npm package, comes last
+# so that its directory cannot replace a system command.
+root_environment=
+if [ "${service_user}" = root ]; then
+    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin:${node_bin_dir}"
+fi
 
 if [ "${MODE}" = client ]; then
     cat >/usr/local/bin/ocx <<EOF2
@@ -144,8 +151,7 @@ EOF2
         touch "${sync_dir}/dependencies.d/ansible-setup"
     fi
     cat >"${sync_dir}/up" <<EOF2
-#!/command/with-contenv bash
-exec s6-setuidgid ${quoted_user} /usr/local/bin/opencodex-client-sync
+s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} /usr/local/bin/opencodex-client-sync
 EOF2
     chmod 0755 "${sync_dir}/up"
     touch /etc/s6-overlay/user-bundles.d/user/contents.d/opencodex-client-sync
@@ -258,9 +264,12 @@ if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
 fi
 
 cat >"${service_dir}/run" <<EOF2
-#!/command/with-contenv bash
-install -d -m 0755 -o ${quoted_user} -g ${quoted_group} ${quoted_gate_dir} ${quoted_holds}
-exec s6-setuidgid ${quoted_user} /usr/local/bin/opencodex-service
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+install -d -m 0755 -o ${quoted_user} -g ${quoted_group} ${quoted_gate_dir}
+# The user owns the parent directory and could put a link here, so root must not touch it.
+s6-setuidgid ${quoted_user} mkdir -p ${quoted_holds}
+exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} /usr/local/bin/opencodex-service
 EOF2
 chmod 0755 "${service_dir}/run"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/opencodex

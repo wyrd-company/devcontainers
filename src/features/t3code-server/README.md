@@ -112,7 +112,7 @@ To mint a pairing code at any time, run the command as the service user and use 
 sudo -u vscode t3 auth pairing create --base-dir /home/vscode/.t3
 ```
 
-Replace `vscode` and its home directory when `serviceUser` resolves to another account. T3 writes its own logs beneath `<home>/.t3/userdata/logs`; s6 sends process output to the container logs.
+Replace `vscode` and its home directory when `serviceUser` resolves to another account. T3 writes its own logs beneath `<home>/.t3/userdata/logs`; s6 sends process output to the container logs. A service that runs as `root` gets a fixed `PATH` instead of the container's, and none of the variables that make Bash, Node.js, Perl, Python or Ruby load code, because they can name files that another user can write.
 
 ## Ansible
 

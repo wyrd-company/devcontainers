@@ -36,7 +36,7 @@ The service runs `codex app-server --listen unix://`, adding `--remote-control` 
 
 Use `codex remote-control pair` to obtain a pairing code after sign-in. Manage the process through S6: `/command/s6-svc -r /run/service/codex-cli` restarts it when run by an authorized operator. The Feature adds no sudo grants. A service restart interrupts its clients.
 
-All clients share the server's startup environment. Set `CODEX_HOME` in `containerEnv` so that the service and clients use the same profile. Secrets and state remain in Codex's native directory; the Feature adds no mounts. To retain sign-in and thread history across rebuilds, mount the selected user's `.codex` directory or the custom `CODEX_HOME` directory.
+All clients share the server's startup environment. Set `CODEX_HOME` in `containerEnv` so that the service and clients use the same profile. Secrets and state remain in Codex's native directory; the Feature adds no mounts. To retain sign-in and thread history across rebuilds, mount the selected user's `.codex` directory or the custom `CODEX_HOME` directory. A service that runs as `root` gets a fixed `PATH` instead of the container's, and none of the variables that make Bash, Node.js, Perl, Python or Ruby load code, because they can name files that another user can write. The directory of Node.js comes last on that `PATH`. When another user can write it, as with the Dev Container Node Feature, that user can still change what the service runs as root.
 
 ## Exec-server
 

@@ -167,7 +167,7 @@ install -d -m 2775 -o root -g caddy-config /etc/caddy/required-hosts.d
 chmod 0644 /etc/caddy/Caddyfile
 
 cat >/usr/local/bin/caddy-wait-for-dns <<'EOF'
-#!/usr/bin/env bash
+#!/bin/bash -p
 set -euo pipefail
 
 directory=/etc/caddy/required-hosts.d
@@ -202,7 +202,7 @@ EOF
 chmod 0755 /usr/local/bin/caddy-wait-for-dns
 
 cat >/usr/local/bin/caddy-reload <<'EOF'
-#!/usr/bin/env bash
+#!/bin/bash -p
 set -euo pipefail
 
 config=/etc/caddy/Caddyfile
@@ -215,7 +215,7 @@ EOF
 chmod 0755 /usr/local/bin/caddy-reload
 
 cat >/usr/local/bin/caddy-watch-config <<'EOF'
-#!/usr/bin/env bash
+#!/bin/bash -p
 set -euo pipefail
 
 directories=(/etc/caddy/conf.d /etc/caddy/system.d)
@@ -247,17 +247,22 @@ if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
     touch "${caddy_service}/dependencies.d/ansible-setup"
 fi
 cat >"${caddy_service}/data/healthcheck" <<'EOF'
-#!/bin/sh
-exec /command/s6-setuidgid caddy curl --fail --silent --max-time 1 --noproxy '*' --output /dev/null \
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid caddy curl --fail --silent --max-time 1 --noproxy '*' --output /dev/null \
     --unix-socket /run/caddy/admin.sock http://localhost/config/admin/listen
 EOF
+# The caddy account reads fragments that another user writes and holds the site keys. Like
+# root, it takes no PATH and no variables that load code from the container.
 cat >"${caddy_service}/run" <<'EOF'
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -e
 install -d -m 0750 -o caddy -g caddy /run/caddy
-/usr/local/bin/caddy-wait-for-dns
-exec /command/s6-setuidgid caddy \
-    env HOME=/var/lib/caddy XDG_DATA_HOME=/var/lib/caddy/.local/share XDG_CONFIG_HOME=/var/lib/caddy/.config \
+s6-setuidgid caddy /usr/local/bin/caddy-wait-for-dns
+exec s6-setuidgid caddy with-contenv \
+    /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
+    HOME=/var/lib/caddy XDG_DATA_HOME=/var/lib/caddy/.local/share XDG_CONFIG_HOME=/var/lib/caddy/.config \
     caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 EOF
 chmod 0755 "${caddy_service}/run" "${caddy_service}/data/healthcheck"
@@ -267,11 +272,14 @@ install -d -m 0755 "${watcher_service}/dependencies.d"
 printf 'longrun\n' >"${watcher_service}/type"
 touch "${watcher_service}/dependencies.d/caddy"
 cat >"${watcher_service}/run" <<'EOF'
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 while [ ! -S /run/caddy/admin.sock ]; do
     sleep 0.1
 done
-exec s6-setuidgid caddy /usr/local/bin/caddy-watch-config
+exec s6-setuidgid caddy with-contenv \
+    /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
+    /usr/local/bin/caddy-watch-config
 EOF
 chmod 0755 "${watcher_service}/run"
 

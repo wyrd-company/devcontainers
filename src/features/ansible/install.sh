@@ -237,15 +237,21 @@ SETUP_ARGS=${q_args}
 SETUP_CHECKOUT=${q_checkout}
 SETUP_USER=${q_user}
 SETUP_LOCK_DIR=${q_lock_dir}
+# What root takes from the container environment. A PATH entry, or a variable that loads code, can
+# name files that another user can write.
+SETUP_ROOT_ENVIRONMENT=(
+    -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH
+    -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT
+    PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin
+)
 EOF
 chmod 0644 /etc/ansible-setup/settings
 
 install -m 0755 "${feature_dir}/ansible-sync" /usr/local/bin/ansible-sync
 
-# The s6 oneshot runs with the container environment, so the playbook sees the same
-# variables as any process in the container.
+# ansible-sync loads the container environment itself.
 cat >/usr/local/bin/ansible-setup <<'EOF'
-#!/command/with-contenv bash
+#!/bin/bash -p
 exec /usr/local/bin/ansible-sync --startup
 EOF
 chmod 0755 /usr/local/bin/ansible-setup

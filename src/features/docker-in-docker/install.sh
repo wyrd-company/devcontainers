@@ -874,9 +874,11 @@ if [ "${INSTALL_DOCKER_BUILDX}" = "true" ]; then
     mv ${buildx_file_name} ${cli_plugins_dir}/docker-buildx
     chmod +x ${cli_plugins_dir}/docker-buildx
 
-    chown -R "${USERNAME}:docker" "${docker_home}"
-    chmod -R g+r+w "${docker_home}"
-    find "${docker_home}" -type d -print0 | xargs -n 1 -0 chmod g+s
+    # dockerd looks for docker-proxy and docker-init in the parent directory and runs them as
+    # root, so only the plugins, which run as the calling user, belong to the user.
+    chown -R "${USERNAME}:docker" "${cli_plugins_dir}"
+    chmod -R g+r+w "${cli_plugins_dir}"
+    find "${cli_plugins_dir}" -type d -print0 | xargs -n 1 -0 chmod g+s
 fi
 
 DOCKER_DEFAULT_IP6_TABLES=""
@@ -973,7 +975,8 @@ if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
 fi
 
 cat > "${prepare_dir}/prepare" << EOF
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
 
 find /run /var/run -iname 'docker*.pid' -delete || true
@@ -1021,11 +1024,14 @@ chmod 0755 "${prepare_dir}/prepare"
 printf '%s\n' "${prepare_dir}/prepare" > "${prepare_dir}/up"
 
 cat > "${containerd_dir}/run" << 'EOF'
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
-for candidate in /usr/local/bin/containerd /usr/bin/containerd /usr/sbin/containerd; do
+for candidate in /usr/bin/containerd /usr/sbin/containerd /usr/local/bin/containerd; do
     if [ -x "${candidate}" ]; then
-        exec "${candidate}" --config /etc/containerd/config.toml
+        # containerd runs other programs as root, so it takes no PATH from the container.
+        exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
+            "${candidate}" --config /etc/containerd/config.toml
     fi
 done
 echo "docker-in-docker: containerd executable not found" >&2
@@ -1034,7 +1040,8 @@ EOF
 chmod 0755 "${containerd_dir}/run"
 
 cat > "${dockerd_dir}/run" << EOF
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
 
 for _ in {1..100}; do
@@ -1057,7 +1064,8 @@ if [ '${AZURE_DNS_AUTO_DETECTION}' = true ] && grep -qi internal.cloudapp.net /e
     args+=(--dns 168.63.129.16)
 fi
 
-exec dockerd "\${args[@]}"
+# dockerd runs other programs as root, so it takes no PATH from the container.
+exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin dockerd "\${args[@]}"
 EOF
 chmod 0755 "${dockerd_dir}/run"
 

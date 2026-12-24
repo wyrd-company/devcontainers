@@ -63,7 +63,7 @@ Set `mode` to `standalone` to run the proxy and dashboard inside the dev contain
 }
 ```
 
-The service runs `ocx start --port <port>` with `OCX_SERVICE=1`. Configure providers through the dashboard or with `ocx provider add` as the service user.
+The service runs `ocx start --port <port>` with `OCX_SERVICE=1`. Configure providers through the dashboard or with `ocx provider add` as the service user. A service that runs as `root` gets a fixed `PATH` instead of the container's, and none of the variables that make Bash, Node.js, Perl, Python or Ruby load code, because they can name files that another user can write. The directory of Node.js comes last on that `PATH`. When another user can write it, as with the Dev Container Node Feature, that user can still change what the service runs as root.
 
 ## Persistent state
 

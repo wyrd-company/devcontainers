@@ -1,7 +1,12 @@
-#!/usr/bin/env bash
+#!/bin/bash -p
 # Updates the playbook source and applies the playbook. The ansible-setup s6 oneshot
 # runs this with --startup; run it without arguments to reapply after the source changes.
 set -euo pipefail
+
+# Root takes no PATH from its caller, because it can name directories that another user can write.
+if [ "${EUID}" -eq 0 ] && [ -z "${ANSIBLE_SYNC_ENVIRONMENT_LOADED:-}" ]; then
+    export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+fi
 
 settings=/etc/ansible-setup/settings
 # shellcheck source=/dev/null
@@ -60,15 +65,6 @@ case "${1:-}" in
 esac
 [ "$#" -le 1 ] || { usage >&2; exit 2; }
 
-# sudo gives a command its own small environment. The playbook must see the container's, as it
-# does at startup, so load that and drop sudo's variables.
-if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
-    [ -x /command/with-contenv ] || err "Unable to load the container environment: /command/with-contenv is missing."
-    # with-contenv is an execline script, so it needs /command on PATH, which sudo's PATH lacks.
-    PATH="/command:${PATH}" exec /command/with-contenv env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND \
-        /usr/local/bin/ansible-sync "$@"
-fi
-
 if [ -z "${SETUP_SOURCE}" ]; then
     if "${startup}"; then
         log "No source is configured; nothing to apply."
@@ -76,6 +72,10 @@ if [ -z "${SETUP_SOURCE}" ]; then
     fi
     err "No source is configured. Set the Feature option 'source'."
 fi
+
+# s6 and sudo start this command with a small environment. The playbook must see the container's,
+# so load that and drop sudo's variables.
+container_environment=(with-contenv /usr/bin/env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND)
 
 if [ "$(id -un)" != "${SETUP_USER}" ]; then
     if [ "$(id -u)" -ne 0 ]; then
@@ -94,8 +94,14 @@ if [ "$(id -un)" != "${SETUP_USER}" ]; then
         forwarded=(--startup)
     fi
     exec setpriv --reuid="${SETUP_USER}" --regid="$(id -gn "${SETUP_USER}")" --init-groups \
-        /usr/local/bin/ansible-sync "${forwarded[@]}"
+        "${container_environment[@]}" /usr/local/bin/ansible-sync "${forwarded[@]}"
 fi
+
+if [ "${EUID}" -eq 0 ] && [ -z "${ANSIBLE_SYNC_ENVIRONMENT_LOADED:-}" ]; then
+    exec "${container_environment[@]}" "${SETUP_ROOT_ENVIRONMENT[@]}" ANSIBLE_SYNC_ENVIRONMENT_LOADED=1 \
+        /usr/local/bin/ansible-sync "$@"
+fi
+unset ANSIBLE_SYNC_ENVIRONMENT_LOADED
 
 # Every run gets the service user's identity, whoever started it.
 service_home="$(getent passwd "${SETUP_USER}" | cut -d: -f6)"

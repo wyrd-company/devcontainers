@@ -119,7 +119,8 @@ fi
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/sshd
 
 tee "${service_dir}/run" > /dev/null << 'EOF'
-#!/command/with-contenv sh
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 mkdir -p /run/sshd /etc/ssh/keys
 # Seed the persistent host-key volume from the image on first boot; generate
 # on the spot if the volume is empty and the image has no seed (e.g. the
@@ -137,7 +138,8 @@ for keytype in rsa ecdsa ed25519; do
         chmod 0644 "${key}.pub"
     fi
 done
-exec /usr/sbin/sshd -D -e
+# sshd takes no PATH from the container, because it can name files that a user can write.
+exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin /usr/sbin/sshd -D -e
 EOF
 chmod 0755 "${service_dir}/run"
 

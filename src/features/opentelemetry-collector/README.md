@@ -2,7 +2,7 @@
 
 Installs an official [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/) distribution and runs it as an [s6-overlay](https://github.com/just-containers/s6-overlay) longrun service. The Feature requires a Debian/Ubuntu image with s6-overlay 3 and supports `amd64` and `arm64`.
 
-The Collector runs as the selected devcontainer user. Automatic selection prefers the remote user, container user, `vscode`, then `root`. The s6 supervisor remains root-controlled, so a user with sudo access can restart the Collector:
+The Collector runs as the selected devcontainer user. Automatic selection prefers the remote user, container user, `vscode`, then `root`. A service that runs as `root` gets a fixed `PATH` instead of the container's, and none of the variables that make Bash, Node.js, Perl, Python or Ruby load code, because they can name files that another user can write. The s6 supervisor remains root-controlled, so a user with sudo access can restart the Collector:
 
 ```sh
 sudo /command/s6-svc -r /run/service/opentelemetry-collector

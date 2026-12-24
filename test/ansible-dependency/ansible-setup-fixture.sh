@@ -16,10 +16,11 @@ printf '/usr/local/bin/ansible-setup-fixture\n' >"${service_dir}/up"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/ansible-setup
 
 cat >/usr/local/bin/ansible-setup-fixture <<'SCRIPT'
-#!/command/with-contenv sh
+#!/bin/sh
+PATH=/command:/usr/bin:/bin
 mkdir -p /run/ansible-fixture
 sleep 6
-if [ "${ANSIBLE_FIXTURE_MODE:-}" = fail ]; then
+if [ "$(printcontenv ANSIBLE_FIXTURE_MODE)" = fail ]; then
     : >/run/ansible-fixture/failed
     exit 1
 fi

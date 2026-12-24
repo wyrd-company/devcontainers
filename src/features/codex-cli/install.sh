@@ -98,6 +98,14 @@ ln -sf "${codex_binary}" /usr/local/bin/codex
 
 log "Installed Codex CLI $(run_as_user "${devcontainer_user}" env HOME="${user_home}" "${codex_binary}" --version)"
 
+# Root takes no PATH and no variables that load code from the container: they can
+# name files that another user can write. Node.js, which runs the npm package, comes last
+# so that its directory cannot replace a system command.
+root_environment=
+if [ "${devcontainer_user}" = root ]; then
+    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin:$(dirname "$(command -v node)")"
+fi
+
 if [ "${start_app_server}" = true ]; then
     printf -v quoted_user '%q' "${devcontainer_user}"
     printf -v quoted_home '%q' "${user_home}"
@@ -124,8 +132,9 @@ EOF
         touch "${service_dir}/dependencies.d/ansible-setup"
     fi
     cat >"${service_dir}/run" <<EOF
-#!/command/with-contenv bash
-exec s6-setuidgid ${quoted_user} env HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-cli-service
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-cli-service
 EOF
     chmod 0755 "${service_dir}/run"
     touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-cli
@@ -154,8 +163,9 @@ EOF
         touch "${service_dir}/dependencies.d/ansible-setup"
     fi
     cat >"${service_dir}/run" <<EOF
-#!/command/with-contenv bash
-exec s6-setuidgid ${quoted_user} env HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-exec-server-service
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-exec-server-service
 EOF
     chmod 0755 "${service_dir}/run"
     touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-exec-server
@@ -183,8 +193,9 @@ PROXY
         printf 'longrun\n' >"${service_dir}/type"
         touch "${service_dir}/dependencies.d/codex-cli"
         cat >"${service_dir}/run" <<EOF
-#!/command/with-contenv bash
-exec s6-setuidgid ${quoted_user} env HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-app-server-proxy-service
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-app-server-proxy-service
 EOF
         chmod 0755 "${service_dir}/run"
         touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-app-server-proxy

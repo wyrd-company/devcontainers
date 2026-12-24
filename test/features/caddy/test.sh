@@ -15,7 +15,7 @@ check "system fragment directory is root-owned" bash -c 'test "$(stat -c "%a %U:
 check "fragment directory is setgid" test "$(stat -c %a /etc/caddy/conf.d)" = 2775
 check "watcher monitors system.d" grep -q '/etc/caddy/system\.d' /usr/local/bin/caddy-watch-config
 check "required-host directory is setgid" test "$(stat -c %a /etc/caddy/required-hosts.d)" = 2775
-check "Caddy waits for registered DNS names" grep -q '^/usr/local/bin/caddy-wait-for-dns$' /etc/s6-overlay/s6-rc.d/caddy/run
+check "Caddy waits for registered DNS names" grep -q '^s6-setuidgid caddy /usr/local/bin/caddy-wait-for-dns$' /etc/s6-overlay/s6-rc.d/caddy/run
 check "reloads wait for registered DNS names" grep -q '^/usr/local/bin/caddy-wait-for-dns$' /usr/local/bin/caddy-reload
 # shellcheck disable=SC2016
 check "DNS readiness blocks until a registered name resolves" bash -c '

@@ -455,7 +455,8 @@ if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
 fi
 
 cat > "${service_dir}/run" << EOF
-#!/command/with-contenv bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
 
 source_socket='${SOURCE_SOCKET}'

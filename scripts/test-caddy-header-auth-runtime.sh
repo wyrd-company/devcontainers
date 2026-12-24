@@ -46,6 +46,22 @@ if docker run --rm --entrypoint bash \
     exit 1
 fi
 
+# Root creates the socket directory at every start, so the user must not control where it is.
+for socket_path in /home/vscode/sample/nested/auth.sock /tmp/sample/auth.sock; do
+    if output="$(docker run --rm --entrypoint bash \
+        --volume "${repo_root}/src/features/caddy-header-auth:/feature:ro" \
+        --env SERVICEUSER=vscode \
+        --env SOCKETGROUP=automatic \
+        --env "SOCKETPATH=${socket_path}" \
+        --env CONFIGDIR=/etc/caddy-header-auth/conf.d \
+        --env TIMEOUTSECONDS=10 \
+        "${image}" /feature/install.sh 2>&1)" \
+        || ! grep -Fq 'must be below directories that only root can change' <<<"${output}"; then
+        echo "Expected install to reject ${socket_path}: ${output}" >&2
+        exit 1
+    fi
+done
+
 docker run --detach --name "${name}" \
     --env SAMPLE_RUNTIME_VALUE=sample-runtime-value \
     "${image}" >/dev/null

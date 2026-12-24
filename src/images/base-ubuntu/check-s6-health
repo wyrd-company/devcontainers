@@ -1,5 +1,8 @@
-#!/bin/sh
+#!/bin/bash -p
 set -eu
+
+# Docker runs this as root with the container's PATH, which can name directories that a user can write.
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 
 fail() {
     printf '%s\n' "$*" >&2

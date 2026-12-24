@@ -16,6 +16,21 @@ sudo /command/s6-svstat /run/service/<service>
 sudo /command/s6-rc -a list
 ```
 
+## Keep root out of the user's reach
+
+s6-overlay runs service scripts as root, with the container's `PATH`. Tools such as Homebrew, Node.js version managers and Cargo put directories that `vscode` can write on that `PATH`, and `vscode` can restart services. A script that looks up a command there runs whatever that user put in place, as root. `with-contenv` in the script's first line has the same effect.
+
+Start each script with a fixed `PATH`, and load the container environment only after the switch to the service user:
+
+```bash
+#!/bin/bash -p
+export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+exec s6-setuidgid vscode with-contenv /usr/bin/env HOME=/home/vscode USER=vscode /usr/local/bin/<service>
+```
+
+- As root, do not create files or change owners below a directory that the user can write. The user can put a link there, and root follows it.
+- Do not set `LD_PRELOAD` or `LD_LIBRARY_PATH` in `containerEnv` to a directory that the user can write. They reach `/init` itself, before any script can remove them.
+
 ## Container health
 
 Docker reports `starting` while s6 starts the configured services. The check waits for startup oneshots, then checks that the supervised services are running and have reported readiness where configured. Two exits within the past minute fail the service check, even while the process is running again. Legacy services configured to start by hand with a `down` file are skipped.

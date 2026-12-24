@@ -258,6 +258,8 @@ jobs:
     env:
       AFFECTED: ${{ contains(fromJSON(needs.changes.outputs.targets), matrix.feature) }}
     strategy:
+      # One Feature that cannot download its release must not hide the results of the others.
+      fail-fast: false
       matrix:
         feature:
           - ansible

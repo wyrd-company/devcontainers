@@ -35,8 +35,10 @@ SHARED = (
     "test/ci-changes/",
     "scripts/test-features.sh",
     "scripts/build-base-image.sh",
+    "scripts/check-s6-root.sh",
     "scripts/check-sudo-no-all.sh",
     "test/check-sudo-no-all/",
+    "test/s6-root/",
     "src/images/",
 )
 
@@ -74,6 +76,9 @@ ANSIBLE_DEPENDENTS = [
     "vector",
 ]
 
+# Features that install an s6 service.
+S6_SERVICES = ["ansible"] + ANSIBLE_DEPENDENTS
+
 # Runtime scripts whose name is not a Feature id: scripts/test-<name>-runtime.sh.
 RUNTIME_SCRIPTS = {
     "ansible-dependency": ANSIBLE_DEPENDENTS,
@@ -81,6 +86,7 @@ RUNTIME_SCRIPTS = {
     "codex-caddy": ["codex-cli", "caddy"],
     "codex-exec": ["codex-cli"],
     "openbao-secret-files": ["openbao-agent"],
+    "s6-root": S6_SERVICES,
     "t3code": ["t3code-server"],
 }
 

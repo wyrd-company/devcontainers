@@ -49,13 +49,24 @@ class SelectionTests(unittest.TestCase):
                            if "dependencies.d/ansible-setup" in path.read_text())
         self.assertEqual(sorted(ci.ANSIBLE_DEPENDENTS), with_edge)
 
+    def test_every_s6_service_feature_runs_the_s6_root_check(self):
+        installers = sorted((ROOT / "src/features").glob("*/install.sh"))
+        with_service = sorted(path.parent.name for path in installers
+                              if any(marker in path.read_text() for marker in ("s6-rc.d", "services.d", "cont-init.d")))
+        workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+        matrix = workflow["jobs"]["test-s6-root"]["strategy"]["matrix"]["feature"]
+        self.assertEqual(sorted(matrix), with_service)
+        self.assertEqual(sorted(ci.S6_SERVICES), with_service)
+        self.assertEqual(ci.select(["scripts/test-s6-root-runtime.sh"]), with_service)
+
     def test_template_and_documentation(self):
         self.assertEqual(ci.select(["src/templates/ubuntu/NOTES.md"]), ["template"])
         self.assertEqual(ci.select(["docs/user/overview.md"]), [])
 
     def test_shared_unknown_and_manual_select_everything(self):
         for path in ["scripts/ci-changes.py", "scripts/ci-requirements.txt", "test/ci-changes/test_selection.py",
-                     "scripts/test-features.sh", "scripts/check-sudo-no-all.sh", "src/images/base-ubuntu/Dockerfile",
+                     "scripts/test-features.sh", "scripts/check-sudo-no-all.sh", "scripts/check-s6-root.sh",
+                     "test/s6-root/plant.sh", "src/images/base-ubuntu/Dockerfile",
                      "scripts/sample-unknown.sh"]:
             with self.subTest(path=path):
                 self.assertEqual(ci.select([path]), ci.all_targets())

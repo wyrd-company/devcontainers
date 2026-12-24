@@ -252,6 +252,37 @@ jobs:
         if: env.AFFECTED == 'true'
         run: ./scripts/test-ansible-dependency-runtime.sh ${{ matrix.feature }}
 
+  test-s6-root:
+    needs: changes
+    runs-on: ubuntu-latest
+    env:
+      AFFECTED: ${{ contains(fromJSON(needs.changes.outputs.targets), matrix.feature) }}
+    strategy:
+      matrix:
+        feature:
+          - ansible
+          - caddy
+          - caddy-header-auth
+          - codex-cli
+          - dagu
+          - docker-in-docker
+          - docker-outside-of-docker
+          - openbao-agent
+          - opencodex
+          - openobserve
+          - opentelemetry-collector
+          - sshd
+          - t3code-server
+          - vector
+    steps:
+      - name: Checkout
+        if: env.AFFECTED == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Test that vscode cannot influence what the s6 scripts do as root
+        if: env.AFFECTED == 'true'
+        run: ./scripts/test-s6-root-runtime.sh ${{ matrix.feature }}
+
   test-caddy-runtime:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.targets), 'caddy')
@@ -413,6 +444,14 @@ jobs:
 
       - name: Test s6 runtime
         run: ./src/images/base-ubuntu/test/test.sh devcontainers-base:${{ matrix.variant }}
+
+      - name: Test that vscode cannot influence what the s6 scripts do as root
+        run: |
+          ./scripts/check-s6-root.sh devcontainers-base:${{ matrix.variant }}
+          ./scripts/check-s6-root.sh devcontainers-base:${{ matrix.variant }} --env S6_KEEP_ENV=1
+
+      - name: Test the s6 root check
+        run: ./test/s6-root/test.sh devcontainers-base:${{ matrix.variant }}
 
       - name: Test the unrestricted sudo check
         run: ./test/check-sudo-no-all/test.sh devcontainers-base:${{ matrix.variant }}

@@ -20,7 +20,7 @@ check "Agent service is registered" test -f /etc/s6-overlay/user-bundles.d/user/
 check "Agent service is a longrun" grep -qx longrun /etc/s6-overlay/s6-rc.d/openbao-agent/type
 check "Agent service runs as root by default" grep -q '^exec s6-setuidgid root ' /etc/s6-overlay/s6-rc.d/openbao-agent/run
 check "Agent service receives the service user home" grep -q ' HOME=/root ' /etc/s6-overlay/s6-rc.d/openbao-agent/run
-check "Agent service receives the service user name" grep -q ' USER=root ' /etc/s6-overlay/s6-rc.d/openbao-agent/run
+check "Agent service receives the service user name" grep -q ' USER=root[ )]' /etc/s6-overlay/s6-rc.d/openbao-agent/run
 check "secret file group exists" getent group openbao-secrets
 check "secret file wait helper is executable" test -x /usr/local/bin/openbao-wait-for-secrets
 check "wait helper rejects a missing Feature id" bash -c '/usr/local/bin/openbao-wait-for-secrets; test "$?" -eq 2'

@@ -98,13 +98,37 @@ ln -sf "${codex_binary}" /usr/local/bin/codex
 
 log "Installed Codex CLI $(run_as_user "${devcontainer_user}" env HOME="${user_home}" "${codex_binary}" --version)"
 
-# Root takes no PATH and no variables that load code from the container: they can
-# name files that another user can write. Node.js, which runs the npm package, comes last
-# so that its directory cannot replace a system command.
-root_environment=
+# npm packages start with the node on PATH. The container's can belong to another user.
+node_path=
 if [ "${devcontainer_user}" = root ]; then
-    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin:$(dirname "$(command -v node)")"
+    node_path=":/usr/local/lib/codex-cli/bin"
+    install -D -m 0755 "$(readlink -f "$(command -v node)")" /usr/local/lib/codex-cli/bin/node
 fi
+
+# Prints the end of the run script, which starts $1 as the service user. Root never loads the
+# container's environment, because it can name files that another user can write. A service that
+# runs as root gets only the variables named here.
+print_start() {
+    if [ "${devcontainer_user}" != root ]; then
+        # With S6_KEEP_ENV=1, with-contenv does not restore the container's PATH.
+        # shellcheck disable=SC2016
+        printf 'exec s6-setuidgid %s with-contenv /usr/bin/env PATH="${service_path}" HOME=%s USER=%s %s\n' \
+            "${quoted_user}" "${quoted_home}" "${quoted_user}" "$1"
+        return
+    fi
+    cat <<START
+environment=(PATH="\${PATH}:${user_home}/.local/bin${node_path}" HOME=${quoted_home} USER=root)
+for name in TZ LANG LC_ALL HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy SSH_AUTH_SOCK BAO_ADDR VAULT_ADDR; do
+    # The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+    for file in "/run/s6/container_environment/\${name}" "/run/s6/basedir/env/\${name}"; do
+        [ -f "\${file}" ] || continue
+        environment+=("\${name}=\$(<"\${file}")")
+        break
+    done
+done
+exec s6-setuidgid root env -i "\${environment[@]}" $1
+START
+}
 
 if [ "${start_app_server}" = true ]; then
     printf -v quoted_user '%q' "${devcontainer_user}"
@@ -133,8 +157,9 @@ EOF
     fi
     cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
-exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-cli-service
+$(print_start /usr/local/bin/codex-cli-service)
 EOF
     chmod 0755 "${service_dir}/run"
     touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-cli
@@ -164,8 +189,9 @@ EOF
     fi
     cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
-exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-exec-server-service
+$(print_start /usr/local/bin/codex-exec-server-service)
 EOF
     chmod 0755 "${service_dir}/run"
     touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-exec-server
@@ -194,8 +220,9 @@ PROXY
         touch "${service_dir}/dependencies.d/codex-cli"
         cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
-exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/codex-app-server-proxy-service
+$(print_start /usr/local/bin/codex-app-server-proxy-service)
 EOF
         chmod 0755 "${service_dir}/run"
         touch /etc/s6-overlay/user-bundles.d/user/contents.d/codex-app-server-proxy

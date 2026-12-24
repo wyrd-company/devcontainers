@@ -101,19 +101,17 @@ case "${socket_path}" in
 esac
 socket_dir="$(dirname "${socket_path}")"
 [ "${socket_dir}" != "/" ] || err "socketPath must live inside a dedicated directory, not /."
-# Root creates this directory at every start and gives it to the service user, so nobody else may
-# be able to replace part of its path with a link.
-if [ "${service_user}" != root ]; then
-    for ancestor in "${socket_dir}" "$(realpath -m -- "${socket_dir}")"; do
-        while [ "${ancestor}" != / ]; do
-            ancestor="$(dirname -- "${ancestor}")"
-            [ -e "${ancestor}" ] || continue
-            if [ "$(stat -L -c %u "${ancestor}")" != 0 ] || (( (8#$(stat -L -c %a "${ancestor}") & 8#022) != 0 )); then
-                err "socketPath must be below directories that only root can change; ${ancestor} is not."
-            fi
-        done
+# Root creates this directory at every start, so nobody else may be able to replace part of its path
+# with a link.
+for ancestor in "${socket_dir}" "$(realpath -m -- "${socket_dir}")"; do
+    while [ "${ancestor}" != / ]; do
+        ancestor="$(dirname -- "${ancestor}")"
+        [ -e "${ancestor}" ] || continue
+        if [ "$(stat -L -c %u "${ancestor}")" != 0 ] || (( (8#$(stat -L -c %a "${ancestor}") & 8#022) != 0 )); then
+            err "socketPath must be below directories that only root can change; ${ancestor} is not."
+        fi
     done
-fi
+done
 
 [[ "${timeout_seconds}" =~ ^[1-9][0-9]*$ ]] && [ "${timeout_seconds}" -le 300 ] \
     || err "timeoutSeconds must be an integer between 1 and 300."
@@ -159,18 +157,39 @@ touch "${service_dir}/dependencies.d/base"
 if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
     touch "${service_dir}/dependencies.d/ansible-setup"
 fi
-# Root takes no PATH and no variables that load code from the container: they can
-# name files that another user can write.
-root_environment=
-if [ "${service_user}" = root ]; then
-    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"
-fi
+
+# Prints the end of the run script, which starts $1 as the service user. Root never loads the
+# container's environment, because it can name files that another user can write. A service that
+# runs as root gets only the variables named here.
+print_start() {
+    if [ "${service_user}" != root ]; then
+        # With S6_KEEP_ENV=1, with-contenv does not restore the container's PATH.
+        # shellcheck disable=SC2016
+        printf 'exec s6-setuidgid %s with-contenv /usr/bin/env PATH="${service_path}" HOME=%s USER=%s %s\n' \
+            "${quoted_service_user}" "${quoted_service_home}" "${quoted_service_user}" "$1"
+        return
+    fi
+    cat <<START
+environment=(PATH="\${PATH}" HOME=${quoted_service_home} USER=root)
+for name in TZ LANG LC_ALL HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy SSH_AUTH_SOCK BAO_ADDR VAULT_ADDR; do
+    # The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+    for file in "/run/s6/container_environment/\${name}" "/run/s6/basedir/env/\${name}"; do
+        [ -f "\${file}" ] || continue
+        environment+=("\${name}=\$(<"\${file}")")
+        break
+    done
+done
+exec s6-setuidgid root env -i "\${environment[@]}" $1
+START
+}
+
 cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
 install -d -m 2750 -o ${quoted_service_user} -g ${quoted_socket_group} ${quoted_socket_dir}
-exec s6-setuidgid ${quoted_service_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_service_home} USER=${quoted_service_user} /usr/local/bin/caddy-header-auth-service
+$(print_start /usr/local/bin/caddy-header-auth-service)
 EOF
 chmod 0755 "${service_dir}/run"
 

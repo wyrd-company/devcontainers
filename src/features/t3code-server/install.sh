@@ -163,16 +163,44 @@ if [ -d /etc/s6-overlay/s6-rc.d/ansible-setup ]; then
 fi
 
 printf -v quoted_user '%q' "${service_user}"
-# Root takes no PATH and no variables that load code from the container: they can
-# name files that another user can write.
-root_environment=
-if [ "${service_user}" = root ]; then
-    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"
+# T3 Code starts agents that are npm packages. They need a node on PATH, and the container's can
+# belong to another user.
+node_path=
+if [ "${service_user}" = root ] && command -v node >/dev/null 2>&1; then
+    node_path=":/usr/local/lib/t3code-server/bin"
+    install -D -m 0755 "$(readlink -f "$(command -v node)")" /usr/local/lib/t3code-server/bin/node
 fi
+
+# Prints the end of the run script, which starts $1 as the service user. Root never loads the
+# container's environment, because it can name files that another user can write. A service that
+# runs as root gets only the variables named here.
+print_start() {
+    if [ "${service_user}" != root ]; then
+        # With S6_KEEP_ENV=1, with-contenv does not restore the container's PATH.
+        # shellcheck disable=SC2016
+        printf 'exec s6-setuidgid %s with-contenv /usr/bin/env PATH="${service_path}" HOME=%s USER=%s %s\n' \
+            "${quoted_user}" "${quoted_home}" "${quoted_user}" "$1"
+        return
+    fi
+    cat <<START
+environment=(PATH="\${PATH}:${service_home}/.local/bin${node_path}" HOME=${quoted_home} USER=root)
+for name in TZ LANG LC_ALL HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy SSH_AUTH_SOCK BAO_ADDR VAULT_ADDR T3CODE_HOST T3CODE_PORT T3CODE_SERVE_MODE; do
+    # The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+    for file in "/run/s6/container_environment/\${name}" "/run/s6/basedir/env/\${name}"; do
+        [ -f "\${file}" ] || continue
+        environment+=("\${name}=\$(<"\${file}")")
+        break
+    done
+done
+exec s6-setuidgid root env -i "\${environment[@]}" $1
+START
+}
+
 cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
-exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} /usr/local/bin/t3code-server
+$(print_start /usr/local/bin/t3code-server)
 EOF
 chmod 0755 "${service_dir}/run"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/t3code-server

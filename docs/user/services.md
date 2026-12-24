@@ -24,10 +24,13 @@ Start each script with a fixed `PATH`, and load the container environment only a
 
 ```bash
 #!/bin/bash -p
+service_path="${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
-exec s6-setuidgid vscode with-contenv /usr/bin/env HOME=/home/vscode USER=vscode /usr/local/bin/<service>
+exec s6-setuidgid vscode with-contenv /usr/bin/env PATH="${service_path}" HOME=/home/vscode USER=vscode /usr/local/bin/<service>
 ```
 
+- A service that runs as root must not load the container environment. Read the variables that it needs, one by one, from the files in `/run/s6/container_environment`.
+- The `up` file of a oneshot holds the absolute path of a script. s6 looks up a plain command on the container's `PATH`, as root.
 - As root, do not create files or change owners below a directory that the user can write. The user can put a link there, and root follows it.
 - Do not set `LD_PRELOAD` or `LD_LIBRARY_PATH` in `containerEnv` to a directory that the user can write. They reach `/init` itself, before any script can remove them.
 

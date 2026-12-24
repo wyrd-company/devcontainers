@@ -262,15 +262,14 @@ assert_eq "checkout commit" "${server_head}" "$(docker exec "${root_name}" git -
 docker exec "${root_name}" sh -c 'test "$(stat -c %U /var/lib/ansible-setup/checkout)" = root' \
     || fail "The checkout is not owned by the service user."
 
-echo "== The environment reaches the playbook unchanged"
+echo "== A playbook that runs as root gets the variables that the Feature names, and no others"
 assert_eq "SSH_AUTH_SOCK" /run/wyrwood/ssh-agent.sock "$(state_value "${root_name}" ssh_auth_sock)"
 assert_eq "VAULT_ADDR" unix:///run/wyrwood/vault.sock "$(state_value "${root_name}" vault_addr)"
 assert_eq "no SSH_AGENT_SOCK is invented" unset "$(state_value "${root_name}" ssh_agent_sock)"
 assert_eq "no BAO_ADDR is invented" unset "$(state_value "${root_name}" bao_addr)"
-assert_eq "other container variables" sample-runtime-value "$(state_value "${root_name}" sample)"
+assert_eq "other container variables" unset "$(state_value "${root_name}" sample)"
 assert_eq "the Vault socket answered" True "$(state_value "${root_name}" vault_health)"
-assert_eq "the container environment" /nonexistent/inventory "$(state_value "${root_name}" inventory_env)"
-assert_eq "the inventory flag beats ANSIBLE_INVENTORY" localhost "$(state_value "${root_name}" host)"
+assert_eq "a variable that configures Ansible" unset "$(state_value "${root_name}" inventory_env)"
 
 echo "== No OpenBao Agent dependency"
 docker exec "${root_name}" test ! -e /etc/s6-overlay/s6-rc.d/openbao-secrets || fail "openbao-secrets exists."
@@ -308,7 +307,7 @@ assert_eq "source applied through sudo" marker-sudo "$(state_value "${root_name}
 assert_eq "service user through sudo" root "$(state_value "${root_name}" user)"
 assert_eq "SSH_AUTH_SOCK through sudo" /run/wyrwood/ssh-agent.sock "$(state_value "${root_name}" ssh_auth_sock)"
 assert_eq "VAULT_ADDR through sudo" unix:///run/wyrwood/vault.sock "$(state_value "${root_name}" vault_addr)"
-assert_eq "other container variables through sudo" sample-runtime-value "$(state_value "${root_name}" sample)"
+assert_eq "other container variables through sudo" unset "$(state_value "${root_name}" sample)"
 assert_eq "the Vault socket answered through sudo" True "$(state_value "${root_name}" vault_health)"
 if docker exec --user vscode "${root_name}" sudo -n ansible-sync --startup >/dev/null 2>&1; then
     fail "The sudo rule allowed an argument."
@@ -319,8 +318,8 @@ fi
 # A caller's own environment must not reach the root-run playbook.
 docker exec --user vscode "${root_name}" sudo -n env SAMPLE_RUNTIME_VALUE=sample-caller-value ansible-sync >/dev/null 2>&1 \
     && fail "sudo ran a command other than ansible-sync."
-docker exec --user vscode --env SAMPLE_RUNTIME_VALUE=sample-caller-value "${root_name}" sudo -n ansible-sync >/dev/null
-assert_eq "the container environment beats the caller's" sample-runtime-value "$(state_value "${root_name}" sample)"
+docker exec --user vscode --env VAULT_ADDR=unix:///run/sample-caller.sock "${root_name}" sudo -n ansible-sync >/dev/null
+assert_eq "the container environment beats the caller's" unix:///run/wyrwood/vault.sock "$(state_value "${root_name}" vault_addr)"
 docker exec "${root_name}" sh -c 'visudo --check --file=/etc/sudoers.d/ansible >/dev/null && test "$(stat -c %a /etc/sudoers.d/ansible)" = 440' \
     || fail "The sudoers file is invalid or has the wrong mode."
 
@@ -390,6 +389,9 @@ start_container "${user_name}" "${user_image}"
 docker exec "${user_name}" test ! -e /etc/sudoers.d/ansible || fail "A sudo rule exists without sudoUser."
 wait_for "ansible-setup for the non-root user" setup_done "${user_name}"
 assert_eq "service user" vscode "$(state_value "${user_name}" user)"
+assert_eq "the container environment of a non-root user" sample-runtime-value "$(state_value "${user_name}" sample)"
+assert_eq "ANSIBLE_INVENTORY of a non-root user" /nonexistent/inventory "$(state_value "${user_name}" inventory_env)"
+assert_eq "the inventory flag beats ANSIBLE_INVENTORY" localhost "$(state_value "${user_name}" host)"
 assert_eq "Git reached the repository through the agent socket" marker-4 "$(state_value "${user_name}" marker)"
 docker exec "${user_name}" sh -c 'test "$(stat -c %u:%g /var/lib/ansible-setup/checkout)" = 1234:1234 && test "$(stat -c %u:%g /var/lib/ansible-setup/lock.d)" = 1234:1234' \
     || fail "The checkout or lock directory is not owned by the remapped service user."

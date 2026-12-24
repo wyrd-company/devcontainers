@@ -1027,11 +1027,20 @@ cat > "${containerd_dir}/run" << 'EOF'
 #!/bin/bash -p
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
+# Root never loads the container's environment, because it can name files that a user can write.
+# The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+environment=(PATH="${PATH}" HOME=/root USER=root)
+for name in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
+    for file in "/run/s6/container_environment/${name}" "/run/s6/basedir/env/${name}"; do
+        [ -f "${file}" ] || continue
+        environment+=("${name}=$(<"${file}")")
+        break
+    done
+done
+
 for candidate in /usr/bin/containerd /usr/sbin/containerd /usr/local/bin/containerd; do
     if [ -x "${candidate}" ]; then
-        # containerd runs other programs as root, so it takes no PATH from the container.
-        exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
-            "${candidate}" --config /etc/containerd/config.toml
+        exec env -i "${environment[@]}" "${candidate}" --config /etc/containerd/config.toml
     fi
 done
 echo "docker-in-docker: containerd executable not found" >&2
@@ -1064,8 +1073,18 @@ if [ '${AZURE_DNS_AUTO_DETECTION}' = true ] && grep -qi internal.cloudapp.net /e
     args+=(--dns 168.63.129.16)
 fi
 
-# dockerd runs other programs as root, so it takes no PATH from the container.
-exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin dockerd "\${args[@]}"
+# Root never loads the container's environment, because it can name files that a user can write.
+# The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+environment=(PATH="\${PATH}" HOME=/root USER=root)
+for name in HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy; do
+    for file in "/run/s6/container_environment/\${name}" "/run/s6/basedir/env/\${name}"; do
+        [ -f "\${file}" ] || continue
+        environment+=("\${name}=\$(<"\${file}")")
+        break
+    done
+done
+
+exec env -i "\${environment[@]}" dockerd "\${args[@]}"
 EOF
 chmod 0755 "${dockerd_dir}/run"
 

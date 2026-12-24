@@ -124,7 +124,7 @@ On Linux, Vector watches its configuration with inotify. The kernel limits inoti
 
 ## Environment and flags
 
-Vector runs as the selected user with `HOME` and `USER` set and the rest of the container environment, so pipelines can read the user's files and run the user's tools. The launcher passes the configuration paths and watcher settings as flags, and removes the `VECTOR_CONFIG*`, `VECTOR_WATCH_CONFIG*` and `VECTOR_ALLOW_EMPTY_CONFIG` variables, which would otherwise add configuration files or change the watcher. Other `VECTOR_*` variables, such as `VECTOR_LOG`, still apply. A service that runs as `root` gets a fixed `PATH` instead of the container's, and none of the variables that make Bash, Node.js, Perl, Python or Ruby load code, because they can name files that another user can write.
+Vector runs as the selected user with `HOME` and `USER` set and the rest of the container environment, so pipelines can read the user's files and run the user's tools. The launcher passes the configuration paths and watcher settings as flags, and removes the `VECTOR_CONFIG*`, `VECTOR_WATCH_CONFIG*` and `VECTOR_ALLOW_EMPTY_CONFIG` variables, which would otherwise add configuration files or change the watcher. Other `VECTOR_*` variables, such as `VECTOR_LOG`, still apply. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. It gets a fixed `PATH` of system directories, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`.
 
 ## Persistence
 
@@ -138,7 +138,7 @@ Vector runs as the selected user with `HOME` and `USER` set and the rest of the 
 
 To keep pipelines with a project, bind-mount a directory over `/etc/vector/conf.d`. It must be writable only by the service user.
 
-The Dev Container CLI can change the service user's UID and GID when it creates the container, to match the host user (`updateRemoteUserUID`). When the service starts, it gives the files and directories in `/etc/vector/conf.d` that still have the user's install-time UID or GID to the user's current IDs. Entries of other owners, such as files in a bind-mounted directory, keep theirs. `/var/lib/vector` belongs to Vector alone: when the directory does not belong to the service user at start, as with a volume kept from a container that ran with another UID, everything in it is given to that user. Vector does not start until that succeeds. Symlinks are not followed and other mounts are not entered.
+The Dev Container CLI can change the service user's UID and GID when it creates the container, to match the host user (`updateRemoteUserUID`). When the service starts, it gives the files and directories in `/etc/vector/conf.d` that still have the user's install-time UID or GID to the user's current IDs. Entries of other owners, such as files in a bind-mounted directory, keep theirs. `/var/lib/vector` belongs to Vector alone: when the directory does not belong to the service user at start, as with a volume kept from a container that ran with another UID, everything in it is given to that user. Vector does not start until a repair succeeds. Symlinks are not followed. When something is mounted inside one of the two directories, a repair is refused; the directory itself can be a mount.
 
 ## Ansible
 

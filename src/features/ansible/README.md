@@ -78,7 +78,7 @@ vscode ALL=(root) NOPASSWD: /usr/local/bin/ansible-sync ""
 
 That user can run `sudo ansible-sync` and nothing else as root. The empty `""` means no arguments, so sudo refuses `sudo ansible-sync --startup` and every other argument. The command runs the configured playbook as `serviceUser`, so the grant gives that user the rights of the service user (root by default) over whatever the playbook does. The user cannot choose another playbook or source: only root can edit the settings, and a Git checkout of the default `serviceUser` belongs to root. A local directory source is different. Anyone who can write to that directory can change what the playbook does, so keep it read-only for the sudo user.
 
-sudo gives a command a minimal environment, so `ansible-sync` loads the container environment, as it does at startup, and drops sudo's own variables. The playbook sees the same `SSH_AUTH_SOCK`, `VAULT_ADDR` and other variables as at startup, and nothing the caller set. The base image restricts `vscode` to a few commands in `/etc/sudoers.d/vscode`; this rule adds one more and keeps `scripts/check-sudo-no-all.sh` passing. The image must contain sudo; the installer fails when `visudo` is missing.
+sudo gives a command a minimal environment, so `ansible-sync` reads the container's variables, as it does at startup, and drops sudo's own. The playbook sees the same `SSH_AUTH_SOCK`, `VAULT_ADDR` and other variables as at startup, and nothing the caller set. The base image restricts `vscode` to a few commands in `/etc/sudoers.d/vscode`; this rule adds one more and keeps `scripts/check-sudo-no-all.sh` passing. The image must contain sudo; the installer fails when `visudo` is missing.
 
 ## Service user
 
@@ -86,15 +86,21 @@ The default is `root`, so a playbook can install packages and write system confi
 
 ## Wyrwood and the Vault socket
 
-The playbook runs with the container's environment, except for the variables that [root does not take](#what-root-does-not-take-from-the-container). When the container is bound to [Wyrwood](https://wyrd.foo/tools/wyrwood/), its environment holds `SSH_AUTH_SOCK`, which points at the SSH agent socket, and `VAULT_ADDR`, which points at the [OpenBao](https://openbao.org/) API socket. Git uses the agent socket to read private repositories. A playbook reads the Vault address from its environment, for example `lookup('env', 'VAULT_ADDR')`.
+A playbook that runs as root gets [these variables](#what-a-root-playbook-gets-from-the-container) of the container's environment, and one that runs as another user gets all of them. When the container is bound to [Wyrwood](https://wyrd.foo/tools/wyrwood/), its environment holds `SSH_AUTH_SOCK`, which points at the SSH agent socket, and `VAULT_ADDR`, which points at the [OpenBao](https://openbao.org/) API socket. Git uses the agent socket to read private repositories. A playbook reads the Vault address from its environment, for example `lookup('env', 'VAULT_ADDR')`.
 
 The Feature does not rename or change these variables. It does not require the OpenBao Agent Feature, store a credential, write a secret file or accept a secret as an option. The Wyrwood socket directory is a bind mount that you configure in `devcontainer.json`; see the Wyrwood documentation. [Trowel](https://wyrd.foo/tools/trowel/) can call `ansible-sync` to apply a change after a release.
 
-## What root does not take from the container
+## What a root playbook gets from the container
 
-When the service user is `root`, the playbook gets the fixed `PATH` `/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin` and none of `BASH_ENV`, `NODE_OPTIONS`, `NODE_PATH`, `PERL5LIB`, `PERL5OPT`, `PYTHONHOME`, `PYTHONPATH`, `PYTHONUSERBASE`, `RUBYLIB` and `RUBYOPT`. A container often puts directories of the `vscode` user on its `PATH`, such as Homebrew's, and root would run whatever that user puts there. A playbook that runs as another user gets the whole environment.
+When the service user is `root`, the playbook does not get the container's environment, because it can name files that another user can write. A container often puts directories of the `vscode` user on its `PATH`, such as Homebrew's, and root would run whatever that user puts there. The playbook gets:
 
-A task that runs as a user with `become_user` and needs that user's tools can read the container's `PATH` from s6-overlay:
+- the fixed `PATH` `/command:/usr/sbin:/usr/bin:/sbin:/bin`. Name a command elsewhere by its full path, and only when no user other than root can replace it;
+- `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`;
+- `TZ`, `LANG`, `LC_ALL` and the proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, in upper and lower case.
+
+A playbook that runs as another user gets the whole environment.
+
+s6-overlay keeps each container variable in a file, so a playbook can read any other one as data. For example, a task that runs as a user with `become_user` can be given the container's `PATH` with that user's tools:
 
 ```yaml
 - name: Install the user's packages
@@ -105,7 +111,7 @@ A task that runs as a user with `become_user` and needs that user's tools can re
     PATH: "{{ lookup('ansible.builtin.file', '/run/s6/container_environment/PATH') }}"
 ```
 
-Do not give that `PATH` to a task that runs as root. The variables that configure Ansible and Git themselves, such as `ANSIBLE_CONFIG` and `GIT_SSH_COMMAND`, do reach the playbook: do not point them at files that a user other than root can write.
+When the container sets `S6_KEEP_ENV=1`, the files are in `/run/s6/basedir/env` instead. Do not give the container's `PATH` to a task that runs as root.
 
 ## Startup order
 

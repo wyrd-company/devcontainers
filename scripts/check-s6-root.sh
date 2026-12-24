@@ -4,18 +4,23 @@
 #
 # usage: check-s6-root.sh IMAGE [docker run option...]
 #
+# HEALTH_SECONDS limits the wait for healthy services (120).
+#
 # It starts the image the way a workspace with user-writable tool directories does: the container's
 # PATH begins with a directory of vscode that holds a copy of every command (test/s6-root/plant.sh),
 # and BASH_ENV, PYTHONPATH, PERL5OPT and NODE_OPTIONS name files of vscode. Then vscode
 #
-# - restarts every service, through the sudo rules of the base image;
+# - restarts every healthy service, through the sudo rules of the base image;
 # - replaces every directory whose parent it can write with a link to a directory of root, and
 #   restarts every service again.
 #
 # After that the container restarts. The check fails when an account other than vscode ran a planted
-# command or loaded planted code, or when the directory of root changed.
+# command or loaded planted code, or when the directory of root changed. It also fails when a service
+# is not healthy at first, because the code after the point where it stopped would go untested, and
+# when a service of vscode does not get the container's PATH.
 #
-# A race cannot be tested this way, so the check also rejects the commands known to have one.
+# Some routes cannot be tested this way, so the check also rejects commands known to have a race, and
+# an up or down file that does not name its program by an absolute path.
 
 set -euo pipefail
 
@@ -85,6 +90,12 @@ racy="$(docker run --rm --user root --entrypoint /bin/sh "${image}" -c '
         /etc/s6-overlay /etc/services.d /etc/cont-init.d 2>/dev/null || true')"
 [ -z "${racy}" ] || fail "vscode can replace a path while root changes owners or modes below it:" "${racy}"
 
+relative="$(docker run --rm --user root --entrypoint /bin/sh "${image}" -c '
+    for file in /etc/s6-overlay/s6-rc.d/*/up /etc/s6-overlay/s6-rc.d/*/down; do
+        [ ! -f "${file}" ] || grep -vE "^[[:space:]]*(#|$)" "${file}" | head -n 1 | grep -vH --label="${file}" "^/" || true
+    done')"
+[ -z "${relative}" ] || fail "root looks up the first command of a oneshot on the container's PATH:" "${relative}"
+
 docker build --quiet --build-arg "IMAGE=${image}" --tag "${planted_image}" "${repo_root}/test/s6-root" >/dev/null
 image_path="$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "${image}" | sed -n 's/^PATH=//p')"
 docker run --detach --name "${name}" "$@" \
@@ -95,12 +106,31 @@ docker run --detach --name "${name}" "$@" \
     --env "NODE_OPTIONS=--require=${planted}/lib/node.cjs" \
     "${planted_image}" >/dev/null
 wait_for_boot
-as root 's6-rc --no-lock -a list | grep -qx legacy-services' || fail "a service did not start."
 canary="$(canary_state)"
 [ "$(wc -l <<<"${canary}")" -eq 3 ] || fail "the check could not read its own files."
 
-# Docker's health check runs as root in the container's environment.
-docker exec "${name}" /usr/local/bin/check-s6-health >/dev/null 2>&1 || true
+# Docker's health check runs as root in the container's environment. It passes when every service is
+# up and ready and every health probe of a service passes.
+for _ in $(seq 1 "${HEALTH_SECONDS:-120}"); do
+    if health="$(docker exec "${name}" /usr/local/bin/check-s6-health 2>&1)"; then
+        health=""
+        break
+    fi
+    sleep 1
+done
+if [ -n "${health}" ]; then
+    docker logs --tail 40 "${name}" >&2
+    fail "a service is not healthy, so the check cannot test all of it: ${health}"
+fi
+
+# shellcheck disable=SC2016
+without_path="$(as vscode '
+    for service in /run/service/*; do
+        pid="$(sudo -n /command/s6-svstat -o pid "${service}")"
+        [ "$(stat -c %U "/proc/${pid}" 2>/dev/null)" = vscode ] || continue
+        tr "\0" "\n" <"/proc/${pid}/environ" | grep -q "^PATH=.*/opt/planted/bin" || echo "${service##*/}"
+    done')"
+[ -z "${without_path}" ] || fail "these services of vscode do not get the container's PATH: ${without_path//$'\n'/ }"
 restart_services || fail "vscode could not restart the services."
 
 # shellcheck disable=SC2016

@@ -24,11 +24,12 @@ try_one() {
 FROM ${base}
 COPY --chmod=0755 script /usr/local/bin/sample-script
 RUN dir=/etc/s6-overlay/s6-rc.d/sample && install -d "\${dir}/dependencies.d" && touch "\${dir}/dependencies.d/base" \\
-    && echo ${type} >"\${dir}/type" && touch /etc/s6-overlay/user-bundles.d/user/contents.d/sample \\
-    && if [ ${type} = longrun ]; then mv /usr/local/bin/sample-script "\${dir}/run"; else echo /usr/local/bin/sample-script >"\${dir}/up"; fi
+    && echo ${type%-up} >"\${dir}/type" && touch /etc/s6-overlay/user-bundles.d/user/contents.d/sample \\
+    && if [ ${type} = longrun ]; then mv /usr/local/bin/sample-script "\${dir}/run"; \\
+    elif [ ${type} = oneshot-up ]; then mv /usr/local/bin/sample-script "\${dir}/up"; else echo /usr/local/bin/sample-script >"\${dir}/up"; fi
 EOF
     docker build --quiet --tag "${tag}" "${build_dir}" >/dev/null
-    if output="$("${check}" "${tag}" 2>&1)"; then
+    if output="$(HEALTH_SECONDS="${HEALTH_SECONDS:-120}" "${check}" "${tag}" 2>&1)"; then
         output="accept"
     fi
     docker image rm --force "${tag}" >/dev/null 2>&1 || true
@@ -63,6 +64,13 @@ ${drop}"
 try 'UID 0 loaded BASH_ENV' longrun "#!/command/with-contenv /bin/bash
 ${fixed_path}
 ${drop}"
+try 'the first command of a oneshot' oneshot-up 's6-setuidgid vscode /bin/true'
+HEALTH_SECONDS=20 try 'a service is not healthy' longrun "#!/bin/bash -p
+${fixed_path}
+exec false"
+try "do not get the container's PATH" longrun "#!/bin/bash -p
+${fixed_path}
+exec s6-setuidgid vscode /bin/sleep infinity"
 try 'UID 0 ran sleep' longrun "#!/bin/bash -p
 ${fixed_path}
 exec with-contenv sleep infinity"

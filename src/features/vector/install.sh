@@ -239,12 +239,32 @@ printf -v quoted_user '%q' "${service_user}"
 printf -v quoted_home '%q' "${service_home}"
 install_uid="$(id -u "${service_user}")"
 install_gid="$(id -g "${service_user}")"
-# Root takes no PATH and no variables that load code from the container: they can
-# name files that another user can write.
-root_environment=
-if [ "${service_user}" = root ]; then
-    root_environment=" -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin"
-fi
+
+# Prints the end of the run script, which starts $1 as the service user. Root never loads the
+# container's environment, because it can name files that another user can write. A service that
+# runs as root gets only the variables named here.
+print_start() {
+    if [ "${service_user}" != root ]; then
+        # With S6_KEEP_ENV=1, with-contenv does not restore the container's PATH.
+        # shellcheck disable=SC2016
+        printf 'exec s6-setuidgid %s with-contenv /usr/bin/env PATH="${service_path}" HOME=%s USER=%s %s\n' \
+            "${quoted_user}" "${quoted_home}" "${quoted_user}" "$1"
+        return
+    fi
+    cat <<START
+environment=(PATH="\${PATH}" HOME=${quoted_home} USER=root)
+for name in TZ LANG LC_ALL HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy SSH_AUTH_SOCK BAO_ADDR VAULT_ADDR; do
+    # The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+    for file in "/run/s6/container_environment/\${name}" "/run/s6/basedir/env/\${name}"; do
+        [ -f "\${file}" ] || continue
+        environment+=("\${name}=\$(<"\${file}")")
+        break
+    done
+done
+exec s6-setuidgid root env -i "\${environment[@]}" $1
+START
+}
+
 # The Dev Container CLI can change the service user's UID and GID when it
 # creates the container (updateRemoteUserUID), and then fixes the ownership of
 # the user's home directory only. The run script runs as root before it drops
@@ -254,7 +274,7 @@ fi
 #   project files keep theirs;
 # - the data directory belongs to Vector alone, so all of it, which also
 #   covers a volume kept from a container with yet another UID.
-# Symlinks are not followed and other mounts are not entered.
+# Symlinks are not followed. Vector does not start until a repair succeeds.
 #
 # The user can replace paths in both directories while root works in them:
 # - in the shared pipeline directory, reown opens each entry and checks and
@@ -264,13 +284,23 @@ fi
 #   last, so an incomplete repair is repeated at the next start.
 cat >"${service_dir}/run" <<EOF
 #!/bin/bash -p
+service_path="\${PATH}"
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 set -euo pipefail
 install_uid=${install_uid}
 install_gid=${install_gid}
 service_uid="\$(id -u ${quoted_user})"
 service_gid="\$(id -g ${quoted_user})"
-warn() { echo "[vector] WARNING: \$*" >&2; }
+fail() {
+    echo "[vector] ERROR: \$*" >&2
+    sleep 10
+    exit 1
+}
+# find -xdev enters a bind mount of the same filesystem, so refuse to repair around any mount.
+reject_mounts_in() {
+    ! awk -v d="\$1/" 'index(\$5, d) == 1 { found = 1 } END { exit !found }' /proc/self/mountinfo \\
+        || fail "Unable to repair the owners in \$1: something is mounted inside it."
+}
 # Arguments: 4 for the UID or 5 for the GID (indexes of Perl's stat), the ID to replace, the new ID, paths.
 # shellcheck disable=SC2016
 reown='
@@ -286,29 +316,31 @@ reown='
     }
     exit \$failed;
 '
+if [ "\${service_uid}:\${service_gid}" != "\${install_uid}:\${install_gid}" ]; then
+    reject_mounts_in ${config_dir}
+fi
 if [ "\${service_uid}" != "\${install_uid}" ]; then
     find ${config_dir} -xdev \( -type f -o -type d \) -uid "\${install_uid}" \\
         -execdir /usr/bin/env -i /usr/bin/perl -e "\${reown}" 4 "\${install_uid}" "\${service_uid}" {} + \\
-        || warn "Unable to give ${config_dir} to UID \${service_uid}."
+        || fail "Unable to give ${config_dir} to UID \${service_uid}."
 fi
 if [ "\${service_gid}" != "\${install_gid}" ]; then
     find ${config_dir} -xdev \( -type f -o -type d \) -gid "\${install_gid}" \\
         -execdir /usr/bin/env -i /usr/bin/perl -e "\${reown}" 5 "\${install_gid}" "\${service_gid}" {} + \\
-        || warn "Unable to give ${config_dir} to GID \${service_gid}."
+        || fail "Unable to give ${config_dir} to GID \${service_gid}."
 fi
 owner="\${service_uid}:\${service_gid}"
 if [ "\$(stat -c %u:%g ${data_dir})" != "\${owner}" ]; then
+    reject_mounts_in ${data_dir}
     if chown root:root ${data_dir} && chmod 0700 ${data_dir} \\
         && find ${data_dir} -xdev -mindepth 1 -depth -execdir chown -h "\${owner}" {} + \\
         && chmod 0750 ${data_dir}; then
         chown "\${owner}" ${data_dir}
     else
-        echo "[vector] ERROR: Unable to give ${data_dir} to \${owner}." >&2
-        sleep 10
-        exit 1
+        fail "Unable to give ${data_dir} to \${owner}."
     fi
 fi
-exec s6-setuidgid ${quoted_user} with-contenv /usr/bin/env${root_environment} HOME=${quoted_home} USER=${quoted_user} /usr/local/bin/vector-service
+$(print_start /usr/local/bin/vector-service)
 EOF
 chmod 0755 "${service_dir}/run"
 touch /etc/s6-overlay/user-bundles.d/user/contents.d/vector

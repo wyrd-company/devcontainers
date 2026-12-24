@@ -32,7 +32,7 @@ configurations() {
             echo 'EXECSERVER=true SERVICEUSER=root|'
             ;;
         docker-in-docker) echo '|--privileged' ;;
-        docker-outside-of-docker) echo '|' ;;
+        docker-outside-of-docker) echo '|--volume /var/run/docker.sock:/var/run/docker-host.sock' ;;
         openbao-agent)
             echo 'SERVICEUSER=vscode|'
             echo '|'

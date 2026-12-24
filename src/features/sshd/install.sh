@@ -138,8 +138,17 @@ for keytype in rsa ecdsa ed25519; do
         chmod 0644 "${key}.pub"
     fi
 done
-# sshd takes no PATH from the container, because it can name files that a user can write.
-exec with-contenv /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin /usr/sbin/sshd -D -e
+# Root never loads the container's environment, because it can name files that a user can write.
+# The second directory is the one that s6-overlay uses with S6_KEEP_ENV=1.
+environment=(PATH="${PATH}" HOME=/root USER=root)
+for name in TZ; do
+    for file in "/run/s6/container_environment/${name}" "/run/s6/basedir/env/${name}"; do
+        [ -f "${file}" ] || continue
+        environment+=("${name}=$(<"${file}")")
+        break
+    done
+done
+exec env -i "${environment[@]}" /usr/sbin/sshd -D -e
 EOF
 chmod 0755 "${service_dir}/run"
 

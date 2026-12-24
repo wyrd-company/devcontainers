@@ -73,9 +73,17 @@ if [ -z "${SETUP_SOURCE}" ]; then
     err "No source is configured. Set the Feature option 'source'."
 fi
 
-# s6 and sudo start this command with a small environment. The playbook must see the container's,
-# so load that and drop sudo's variables.
-container_environment=(with-contenv /usr/bin/env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND)
+# Prints the container's value of $1. The second directory is the one that s6-overlay uses with
+# S6_KEEP_ENV=1.
+container_variable() {
+    local file
+    for file in "/run/s6/container_environment/$1" "/run/s6/basedir/env/$1"; do
+        [ -f "${file}" ] || continue
+        printf '%s' "$(<"${file}")"
+        return 0
+    done
+    return 1
+}
 
 if [ "$(id -un)" != "${SETUP_USER}" ]; then
     if [ "$(id -u)" -ne 0 ]; then
@@ -93,13 +101,22 @@ if [ "$(id -un)" != "${SETUP_USER}" ]; then
     if "${startup}"; then
         forwarded=(--startup)
     fi
+    # s6 and sudo start this command with a small environment. The playbook must see the container's.
     exec setpriv --reuid="${SETUP_USER}" --regid="$(id -gn "${SETUP_USER}")" --init-groups \
-        "${container_environment[@]}" /usr/local/bin/ansible-sync "${forwarded[@]}"
+        with-contenv /usr/bin/env -u SUDO_USER -u SUDO_UID -u SUDO_GID -u SUDO_COMMAND \
+        PATH="$(container_variable PATH)" /usr/local/bin/ansible-sync "${forwarded[@]}"
 fi
 
 if [ "${EUID}" -eq 0 ] && [ -z "${ANSIBLE_SYNC_ENVIRONMENT_LOADED:-}" ]; then
-    exec "${container_environment[@]}" "${SETUP_ROOT_ENVIRONMENT[@]}" ANSIBLE_SYNC_ENVIRONMENT_LOADED=1 \
-        /usr/local/bin/ansible-sync "$@"
+    # Root never loads the container's environment, because it can name files that another user can
+    # write. The playbook gets only these variables.
+    environment=(PATH="${PATH}" ANSIBLE_SYNC_ENVIRONMENT_LOADED=1)
+    for name in TZ LANG LC_ALL HTTP_PROXY HTTPS_PROXY NO_PROXY http_proxy https_proxy no_proxy SSH_AUTH_SOCK BAO_ADDR VAULT_ADDR; do
+        if value="$(container_variable "${name}")"; then
+            environment+=("${name}=${value}")
+        fi
+    done
+    exec env -i "${environment[@]}" /usr/local/bin/ansible-sync "$@"
 fi
 unset ANSIBLE_SYNC_ENVIRONMENT_LOADED
 

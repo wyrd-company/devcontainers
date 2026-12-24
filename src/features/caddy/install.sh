@@ -252,8 +252,8 @@ export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
 exec s6-setuidgid caddy curl --fail --silent --max-time 1 --noproxy '*' --output /dev/null \
     --unix-socket /run/caddy/admin.sock http://localhost/config/admin/listen
 EOF
-# The caddy account reads fragments that another user writes and holds the site keys. Like
-# root, it takes no PATH and no variables that load code from the container.
+# The caddy account reads fragments that another user writes and holds the site keys, so it
+# takes no PATH and no BASH_ENV from the container.
 cat >"${caddy_service}/run" <<'EOF'
 #!/bin/bash -p
 export PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
@@ -261,7 +261,7 @@ set -e
 install -d -m 0750 -o caddy -g caddy /run/caddy
 s6-setuidgid caddy /usr/local/bin/caddy-wait-for-dns
 exec s6-setuidgid caddy with-contenv \
-    /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
+    /usr/bin/env -u BASH_ENV PATH="${PATH}" \
     HOME=/var/lib/caddy XDG_DATA_HOME=/var/lib/caddy/.local/share XDG_CONFIG_HOME=/var/lib/caddy/.config \
     caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
 EOF
@@ -278,7 +278,7 @@ while [ ! -S /run/caddy/admin.sock ]; do
     sleep 0.1
 done
 exec s6-setuidgid caddy with-contenv \
-    /usr/bin/env -u BASH_ENV PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin \
+    /usr/bin/env -u BASH_ENV PATH="${PATH}" \
     /usr/local/bin/caddy-watch-config
 EOF
 chmod 0755 "${watcher_service}/run"

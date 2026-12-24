@@ -28,7 +28,7 @@ check "standalone launcher is absent in client mode" test ! -e /usr/local/bin/op
 check "standalone service is absent in client mode" test ! -e /etc/s6-overlay/s6-rc.d/opencodex
 check "client sync service is registered" test -f /etc/s6-overlay/user-bundles.d/user/contents.d/opencodex-client-sync
 check "client sync service is a oneshot" grep -qx oneshot /etc/s6-overlay/s6-rc.d/opencodex-client-sync/type
-check "client sync runs as the service user" grep -q "s6-setuidgid ${SERVICE_USER} " /etc/s6-overlay/s6-rc.d/opencodex-client-sync/up
+check "client sync runs as the service user" grep -q "s6-setuidgid ${SERVICE_USER} " /etc/s6-overlay/s6-rc.d/opencodex-client-sync/start
 check "client sync checks persisted connection state" grep -q 'connect status --json' /usr/local/bin/opencodex-client-sync
 # shellcheck disable=SC2016
 check "client sync refreshes connected clients" grep -q '"\${ocx}" sync' /usr/local/bin/opencodex-client-sync

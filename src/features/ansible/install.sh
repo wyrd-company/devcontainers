@@ -237,13 +237,6 @@ SETUP_ARGS=${q_args}
 SETUP_CHECKOUT=${q_checkout}
 SETUP_USER=${q_user}
 SETUP_LOCK_DIR=${q_lock_dir}
-# What root takes from the container environment. A PATH entry, or a variable that loads code, can
-# name files that another user can write.
-SETUP_ROOT_ENVIRONMENT=(
-    -u BASH_ENV -u NODE_OPTIONS -u NODE_PATH -u PERL5LIB -u PERL5OPT -u PYTHONHOME -u PYTHONPATH
-    -u PYTHONUSERBASE -u RUBYLIB -u RUBYOPT
-    PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin
-)
 EOF
 chmod 0644 /etc/ansible-setup/settings
 

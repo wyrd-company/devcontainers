@@ -4,6 +4,8 @@
 # that services still start.
 
 set -eu
+# This script runs as root too, and must not run what it plants.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # Like Homebrew, outside the home directory, which other accounts cannot enter.
 planted=/opt/planted
@@ -19,7 +21,13 @@ install -d "${planted}/bin" "${planted}/lib"
 : >"${log}"
 chmod 0666 "${log}"
 
-system_dirs="/command /usr/sbin /usr/bin /sbin /bin /usr/local/sbin /usr/local/bin"
+# Like the Node.js of the Dev Container Node Feature, which belongs to the user. The shim needs the real one.
+if [ -f /usr/local/bin/node ]; then
+    install -d /usr/local/lib/real-node
+    mv /usr/local/bin/node /usr/local/lib/real-node/node
+fi
+
+system_dirs="/usr/local/lib/real-node /command /usr/sbin /usr/bin /sbin /bin /usr/local/sbin /usr/local/bin"
 cat >"${planted}/bin/.shim" <<SHIM
 #!/bin/sh
 name="\${0##*/}"
@@ -61,6 +69,10 @@ if (process.geteuid() !== ${vscode_uid}) {
     require("fs").appendFileSync("${log}", \`UID \${process.geteuid()} loaded NODE_OPTIONS for: \${process.argv}\n\`);
 }
 EOF
+if [ -d /usr/local/lib/real-node ]; then
+    rm -f /usr/local/bin/node
+    install -o vscode -m 0755 "${planted}/bin/.shim" /usr/local/bin/node
+fi
 chown -R vscode:vscode "${planted}"
 
 # Directories that vscode later replaces with links lead here.
@@ -76,3 +88,20 @@ cat >/srv/sample-playbook/site.yml <<'EOF'
       ansible.builtin.shell: id && ls / && bash -c true && perl -e 1
       changed_when: false
 EOF
+
+# OpenBao Agent does not start without a configuration. It keeps retrying an address that does not answer.
+install -d /etc/openbao
+[ -e /etc/openbao/agent.hcl ] || cat >/etc/openbao/agent.hcl <<'EOF'
+vault {
+  address = "http://127.0.0.1:8200"
+}
+auto_auth {
+  method "token_file" {
+    config = { token_file_path = "/etc/openbao/sample-token" }
+  }
+  sink "file" {
+    config = { path = "/tmp/sample-token-sink" }
+  }
+}
+EOF
+echo sample-token >/etc/openbao/sample-token

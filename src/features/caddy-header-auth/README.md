@@ -35,7 +35,7 @@ If the helper fails, times out, or prints invalid or empty JSON, the service ret
 
 ## Caddy integration
 
-When the [Caddy](https://caddyserver.com/) Feature is installed alongside this Feature, `socketGroup` defaults to `caddy`. The socket directory is created `2750 <serviceUser>:caddy`, so Caddy can connect to `/run/caddy-header-auth/auth.sock` without joining the service user's groups. `socketPath` must be below directories that only root can change, because root creates the socket directory at every start.
+When the [Caddy](https://caddyserver.com/) Feature is installed alongside this Feature, `socketGroup` defaults to `caddy`. The socket directory is created `2750 <serviceUser>:caddy`, so Caddy can connect to `/run/caddy-header-auth/auth.sock` without joining the service user's groups. `socketPath` must be below directories that only root can change, because root creates the socket directory at every start. A service that runs as `root` does not get the container's environment. It gets a fixed `PATH` of system directories, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`, and `configDir` must be writable only by root.
 
 Place a loopback site block under `/etc/caddy/system.d/`:
 

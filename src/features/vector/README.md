@@ -124,7 +124,7 @@ On Linux, Vector watches its configuration with inotify. The kernel limits inoti
 
 ## Environment and flags
 
-Vector runs as the selected user with `HOME` and `USER` set and the rest of the container environment, so pipelines can read the user's files and run the user's tools. The launcher passes the configuration paths and watcher settings as flags, and removes the `VECTOR_CONFIG*`, `VECTOR_WATCH_CONFIG*` and `VECTOR_ALLOW_EMPTY_CONFIG` variables, which would otherwise add configuration files or change the watcher. Other `VECTOR_*` variables, such as `VECTOR_LOG`, still apply. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. It gets a fixed `PATH` of system directories, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`.
+Vector runs as the selected user with `HOME` and `USER` set and the rest of the container environment, so pipelines can read the user's files and run the user's tools. The launcher passes the configuration paths and watcher settings as flags, and removes the `VECTOR_CONFIG*`, `VECTOR_WATCH_CONFIG*` and `VECTOR_ALLOW_EMPTY_CONFIG` variables, which would otherwise add configuration files or change the watcher. Other `VECTOR_*` variables, such as `VECTOR_LOG`, still apply. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. Files that it reads, such as its configuration, must be writable only by root. It gets a fixed `PATH` of system directories, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`.
 
 ## Persistence
 

@@ -470,13 +470,13 @@ while [ ! -S "\${source_socket}" ]; do
 done
 
 if [ "\${source_socket}" = "\${target_socket}" ]; then
-    exec /command/s6-pause
+    exec env -i /command/s6-pause
 fi
 
 if [ "\${enable_nonroot}" != true ] || [ "\${username}" = root ]; then
     rm -f "\${target_socket}"
     ln -s "\${source_socket}" "\${target_socket}"
-    exec /command/s6-pause
+    exec env -i /command/s6-pause
 fi
 
 socket_gid="\$(stat -c '%g' "\${source_socket}")"
@@ -487,11 +487,11 @@ if [ "\${socket_gid}" != 0 ] && { [ "\${socket_gid}" = "\${docker_gid}" ] || ! g
     fi
     rm -f "\${target_socket}"
     ln -s "\${source_socket}" "\${target_socket}"
-    exec /command/s6-pause
+    exec env -i /command/s6-pause
 fi
 
 rm -f "\${target_socket}"
-exec socat "UNIX-LISTEN:\${target_socket},fork,mode=660,user=\${username},group=docker,backlog=128" "UNIX-CONNECT:\${source_socket}"
+exec env -i PATH="\${PATH}" socat "UNIX-LISTEN:\${target_socket},fork,mode=660,user=\${username},group=docker,backlog=128" "UNIX-CONNECT:\${source_socket}"
 EOF
 chmod 0755 "${service_dir}/run"
 

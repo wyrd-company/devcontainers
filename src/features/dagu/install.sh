@@ -174,6 +174,12 @@ if [ -e "\${secret_file}" ] && [ ! -r "\${secret_file}" ]; then
     echo "[dagu] ERROR: \${secret_file} exists but is not readable by \$(id -un)." >&2
     exit 1
 fi
+# Root loads no variables that another user can choose. -O: owned by the user of this process.
+if [ "\$(id -u)" -eq 0 ] && [ -e "\${secret_file}" ] \\
+    && { [ ! -O "\${secret_file}" ] || [ ! -O "\${secret_file%/*}" ]; }; then
+    echo "[dagu] ERROR: \${secret_file} belongs to another user; run OpenBao Agent as root, too." >&2
+    exit 1
+fi
 if [ -r "\${secret_file}" ]; then
     # Values are literal text, not shell. The container environment takes precedence.
     while IFS= read -r line || [ -n "\${line}" ]; do

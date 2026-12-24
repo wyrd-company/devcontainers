@@ -112,7 +112,7 @@ To mint a pairing code at any time, run the command as the service user and use 
 sudo -u vscode t3 auth pairing create --base-dir /home/vscode/.t3
 ```
 
-Replace `vscode` and its home directory when `serviceUser` resolves to another account. T3 writes its own logs beneath `<home>/.t3/userdata/logs`; s6 sends process output to the container logs. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. It gets a fixed `PATH` of system directories and `/root/.local/bin`, with a copy of the Node.js that was on `PATH` at installation, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR`, `VAULT_ADDR`, `T3CODE_HOST`, `T3CODE_PORT` and `T3CODE_SERVE_MODE`.
+Replace `vscode` and its home directory when `serviceUser` resolves to another account. T3 writes its own logs beneath `<home>/.t3/userdata/logs`; s6 sends process output to the container logs. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. Files that it reads, such as its configuration, must be writable only by root. It gets a fixed `PATH` of system directories and `/root/.local/bin`, with a copy of the Node.js that was on `PATH` at installation, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR`, `VAULT_ADDR`, `T3CODE_HOST`, `T3CODE_PORT` and `T3CODE_SERVE_MODE`.
 
 ## Ansible
 

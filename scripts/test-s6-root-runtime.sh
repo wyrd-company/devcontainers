@@ -65,9 +65,16 @@ while IFS='|' read -r overrides run_options; do
         --build-arg "FEATURE_ENV=${defaults}${overrides}" \
         --tag "${image}" \
         "${repo_root}" >&2
+    "${repo_root}/scripts/check-sudo-no-all.sh" "${image}" &
+    checks=("$!")
     # shellcheck disable=SC2086
-    "${repo_root}/scripts/check-s6-root.sh" "${image}" ${run_options}
+    "${repo_root}/scripts/check-s6-root.sh" "${image}" ${run_options} &
+    checks+=("$!")
     # With this setting s6-overlay gives every script the container's environment.
     # shellcheck disable=SC2086
-    [ "${index}" -gt 1 ] || "${repo_root}/scripts/check-s6-root.sh" "${image}" ${run_options} --env S6_KEEP_ENV=1
+    "${repo_root}/scripts/check-s6-root.sh" "${image}" ${run_options} --env S6_KEEP_ENV=1 &
+    checks+=("$!")
+    failed=0
+    for check in "${checks[@]}"; do wait "${check}" || failed=1; done
+    [ "${failed}" -eq 0 ] || exit 1
 done <<<"${configured}"

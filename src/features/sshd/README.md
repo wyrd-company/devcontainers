@@ -21,6 +21,8 @@ Adds an [OpenSSH](https://www.openssh.com/) server supervised as a native [s6-ov
 
 The image must use s6-overlay 3 with `/init` as its entrypoint. Set `"overrideCommand": false` in `devcontainer.json` so s6 remains PID 1.
 
+The server runs as root and does not get the container's environment, because it can name files that a user can write. It gets a fixed `PATH` of system directories and `TZ`.
+
 While the some services automates SSH setup (e.g., when using the [GitHub CLI](https://cli.github.com/) for [GitHub Codespaces](https://github.com/features/codespaces)), this may not be the case for other tools and services. Follow these directions to connect to the dev container from these other tools:
 
 1. Connect to your dev container using a desktop tool or CLI that supports the dev container spec (e.g., [VS Code](https://code.visualstudio.com/) client).

@@ -6,6 +6,8 @@
 
 Reuses the host [Docker](https://www.docker.com/) socket and supervises any required socket proxy with [s6-overlay](https://github.com/just-containers/s6-overlay).
 
+The proxy runs as root and gets none of the container's environment.
+
 ## Example Usage
 
 ```json

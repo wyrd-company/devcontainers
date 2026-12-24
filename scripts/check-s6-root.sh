@@ -17,7 +17,7 @@
 # After that the container restarts. The check fails when an account other than vscode ran a planted
 # command or loaded planted code, or when the directory of root changed. It also fails when a service
 # is not healthy at first, because the code after the point where it stopped would go untested, and
-# when a service of vscode does not get the container's PATH.
+# when a service of vscode does not get the container's PATH, or one of root gets any of these variables.
 #
 # Some routes cannot be tested this way, so the check also rejects commands known to have a race, and
 # an up or down file that does not name its program by an absolute path.
@@ -131,6 +131,15 @@ without_path="$(as vscode '
         tr "\0" "\n" <"/proc/${pid}/environ" | grep -q "^PATH=.*/opt/planted/bin" || echo "${service##*/}"
     done')"
 [ -z "${without_path}" ] || fail "these services of vscode do not get the container's PATH: ${without_path//$'\n'/ }"
+# shellcheck disable=SC2016
+with_environment="$(as root '
+    for service in /run/service/*; do
+        case "${service##*/}" in s6rc-*|s6-linux-init-*) continue ;; esac
+        pid="$(s6-svstat -o pid "${service}")"
+        [ "$(stat -c %u "/proc/${pid}" 2>/dev/null)" = 0 ] || continue
+        ! grep -aq /opt/planted "/proc/${pid}/environ" || echo "${service##*/}"
+    done')"
+[ -z "${with_environment}" ] || fail "these root services get the container's environment: ${with_environment//$'\n'/ }"
 restart_services || fail "vscode could not restart the services."
 
 # shellcheck disable=SC2016
@@ -152,5 +161,6 @@ wait_for_boot
     || fail "root followed a link that vscode put in place of one of these directories: ${swapped//$'\n'/ }" "$(canary_state)"
 ran="$(as root 'sort /var/log/planted.log | uniq -c | sort -rn | head -n 30')"
 [ -z "${ran}" ] || fail "another account ran what vscode planted:" "${ran}"
-as vscode "PATH=${planted}/bin sh -c 'exit 0'" || fail "the planted commands do not run."
+as nobody "${planted}/bin/true; exit"
+as root "grep -q ' ran true ' /var/log/planted.log" || fail "the planted commands do not record who runs them."
 echo "vscode cannot influence what the s6 scripts in ${image} do as root."

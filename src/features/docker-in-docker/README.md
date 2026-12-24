@@ -2,6 +2,8 @@
 
 Creates child containers using [Docker](https://www.docker.com/) daemons supervised as native [s6-overlay](https://github.com/just-containers/s6-overlay) services.
 
+`containerd` and `dockerd` run as root and do not get the container's environment, because it can name files that a user can write. They get a fixed `PATH` of system directories and the proxy variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, in upper and lower case. Members of the `docker` group control the daemon, and through it they can act as root in the container.
+
 ## Example Usage
 
 ```json

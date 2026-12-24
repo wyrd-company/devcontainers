@@ -71,9 +71,9 @@ exec false"
 try "do not get the container's PATH" longrun "#!/bin/bash -p
 ${fixed_path}
 exec s6-setuidgid vscode /bin/sleep infinity"
-try 'UID 0 ran sleep' longrun "#!/bin/bash -p
+try "get the container's environment" longrun "#!/bin/bash -p
 ${fixed_path}
-exec with-contenv sleep infinity"
+exec with-contenv /bin/sleep infinity"
 try 'UID 0 ran true' oneshot '#!/command/with-contenv /bin/sh
 /usr/bin/env true'
 try 'root followed a link' longrun "#!/bin/bash -p

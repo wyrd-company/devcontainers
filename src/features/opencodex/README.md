@@ -63,7 +63,7 @@ Set `mode` to `standalone` to run the proxy and dashboard inside the dev contain
 }
 ```
 
-The service runs `ocx start --port <port>` with `OCX_SERVICE=1`. Configure providers through the dashboard or with `ocx provider add` as the service user. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. It gets a fixed `PATH` of system directories and `/root/.local/bin`, with a copy of the Node.js that was on `PATH` at installation, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`.
+The service runs `ocx start --port <port>` with `OCX_SERVICE=1`. Configure providers through the dashboard or with `ocx provider add` as the service user. A service that runs as `root` does not get the container's environment, because it can name files that another user can write. Files that it reads, such as its configuration, must be writable only by root. It gets a fixed `PATH` of system directories and `/root/.local/bin`, with a copy of the Node.js that was on `PATH` at installation, the time zone, locale and proxy variables, `SSH_AUTH_SOCK`, `BAO_ADDR` and `VAULT_ADDR`.
 
 ## Persistent state
 

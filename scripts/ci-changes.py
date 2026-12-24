@@ -169,7 +169,7 @@ def targets_for(path, features, workflow_targets=None):
     if path.startswith("src/templates/"):
         return ["template"]
     if path.startswith("test/ansible-dependency/"):
-        return ANSIBLE_DEPENDENTS
+        return S6_SERVICES
     if path == "scripts/test-moby-opt-in.sh":
         return ["base-image"]
     match = re.fullmatch(r"scripts/test-(.+)-runtime\.sh", path)

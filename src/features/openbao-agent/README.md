@@ -18,10 +18,12 @@ The Feature does not create an Agent configuration or choose an authentication m
     "ghcr.io/wyrd-company/devcontainers/openbao-agent:2": {}
   },
   "mounts": [
-    "source=${localWorkspaceFolder}/.devcontainer/openbao-agent.hcl,target=/etc/openbao/agent.hcl,type=bind,readonly"
+    "source=/etc/openbao-agent/agent.hcl,target=/etc/openbao/agent.hcl,type=bind,readonly"
   ]
 }
 ```
+
+The source is a file on the host that only root can write. Do not mount one from the workspace folder while the service runs as `root`: the user can edit it there, and the Agent writes files and can run commands as its configuration says. For a configuration in the workspace, set `serviceUser` to `automatic`.
 
 The service fails closed when the configuration is absent or unreadable. The file and every authentication input it references must be readable by `serviceUser`. Template destinations and token sinks must be writable by that user.
 
